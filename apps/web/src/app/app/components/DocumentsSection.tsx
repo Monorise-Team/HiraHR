@@ -237,15 +237,20 @@ export function DocumentsSection({
                       const href = client.documents.contentUrl(document.id);
                       return (
                         <li key={document.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                          <div className="flex min-w-0 flex-1 flex-col gap-1">
+                          {/* Na wąskim ekranie przyciski schodzą pod opis, zamiast ściskać tytuł */}
+                          <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <FileText className="size-4 shrink-0 text-text-tertiary" aria-hidden />
-                              <span className="truncate text-sm font-medium text-text-primary">{document.title}</span>
+                              <span className="min-w-0 text-sm font-medium break-words text-text-primary">
+                                {document.title}
+                              </span>
                               {document.visibleToEmployee && hasFullRead ? (
-                                <Badge tone="accent">Widoczny dla pracownika</Badge>
+                                <Badge tone="accent" className="whitespace-nowrap">
+                                  Widoczny dla pracownika
+                                </Badge>
                               ) : null}
                             </div>
-                            <span className="text-xs text-text-secondary">
+                            <span className="text-xs break-words text-text-secondary">
                               {[
                                 document.fileName,
                                 formatFileSize(document.sizeBytes),
