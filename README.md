@@ -4,12 +4,12 @@ Kadry Monorise w przeglądarce: kartoteka pracowników, umowy i stanowiska, urlo
 
 ## Etapy
 
-| Etap | Zakres                                                                                                        | Stan    |
-| ---- | ------------------------------------------------------------------------------------------------------------- | ------- |
-| 0    | szkielet: logowanie przez Core, `/me`, uprawnienia i role, kanał zdarzeń, powłoka aplikacji, strona           | gotowy  |
-| 1    | kartoteka: dane kadrowe, umowy z historią, stanowiska, dane wrażliwe szyfrowane, dziennik dostępu             | gotowy  |
-| 2    | urlopy i nieobecności: salda 20/26 dni, wnioski, akceptacja kierownika, kalendarz zespołu, e-maile przez Core | gotowy  |
-| 3    | dokumenty: akta osobowe w częściach A–E, magazyn zgodny z S3, terminy przechowywania                          | później |
+| Etap | Zakres                                                                                                        | Stan   |
+| ---- | ------------------------------------------------------------------------------------------------------------- | ------ |
+| 0    | szkielet: logowanie przez Core, `/me`, uprawnienia i role, kanał zdarzeń, powłoka aplikacji, strona           | gotowy |
+| 1    | kartoteka: dane kadrowe, umowy z historią, stanowiska, dane wrażliwe szyfrowane, dziennik dostępu             | gotowy |
+| 2    | urlopy i nieobecności: salda 20/26 dni, wnioski, akceptacja kierownika, kalendarz zespołu, e-maile przez Core | gotowy |
+| 3    | dokumenty: akta osobowe w częściach A–E, magazyn zgodny z S3, terminy przechowywania                          | w toku |
 
 ## Części
 
@@ -30,6 +30,7 @@ Wymaga działającego MonoriseCore (`Repos/MonoriseCore`, porty 3100 i 3200) z k
 pnpm install
 pnpm setup:env      # apps/web/.env.local i packages/db/.env
 pnpm db:up          # PostgreSQL hira-hr-database na porcie 5437
+pnpm storage:up     # MinIO hira-hr-storage na porcie 9038 (akta osobowe)
 pnpm db:migrate     # migracje w bazie roboczej i testowej
 pnpm permissions:register
 pnpm dev            # http://hirahr.localhost:3600

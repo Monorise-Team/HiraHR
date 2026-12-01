@@ -22,6 +22,9 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as health from "@/app/api/v1/health/route";
 import * as contractById from "@/app/api/v1/contracts/[contractId]/route";
+import * as documentContent from "@/app/api/v1/documents/[documentId]/content/route";
+import * as documentById from "@/app/api/v1/documents/[documentId]/route";
+import * as documentStorageUsage from "@/app/api/v1/documents/storage-usage/route";
 import * as leaveCalendar from "@/app/api/v1/leave/calendar/route";
 import * as leaveRequestCancel from "@/app/api/v1/leave/requests/[requestId]/cancel/route";
 import * as leaveRequestDecision from "@/app/api/v1/leave/requests/[requestId]/decision/route";
@@ -30,6 +33,8 @@ import * as leaveWorkingDays from "@/app/api/v1/leave/working-days/route";
 import * as me from "@/app/api/v1/me/route";
 import * as person from "@/app/api/v1/people/[employeeId]/route";
 import * as personContracts from "@/app/api/v1/people/[employeeId]/contracts/route";
+import * as personDocuments from "@/app/api/v1/people/[employeeId]/documents/route";
+import * as personDocumentsSummary from "@/app/api/v1/people/[employeeId]/documents-summary/route";
 import * as personLeaveBalance from "@/app/api/v1/people/[employeeId]/leave-balance/route";
 import * as personLeaveEntitlement from "@/app/api/v1/people/[employeeId]/leave-entitlements/[year]/route";
 import * as personAccessLog from "@/app/api/v1/people/[employeeId]/sensitive-access-log/route";
@@ -92,6 +97,13 @@ const ROUTE_HANDLERS: Readonly<Record<string, NextRouteHandler>> = {
   "GET /api/v1/leave/working-days": adapt(leaveWorkingDays.GET),
   "GET /api/v1/people/{employeeId}/leave-balance": adapt(personLeaveBalance.GET),
   "PUT /api/v1/people/{employeeId}/leave-entitlements/{year}": adapt(personLeaveEntitlement.PUT),
+  "GET /api/v1/people/{employeeId}/documents": adapt(personDocuments.GET),
+  "POST /api/v1/people/{employeeId}/documents": adapt(personDocuments.POST),
+  "GET /api/v1/people/{employeeId}/documents-summary": adapt(personDocumentsSummary.GET),
+  "GET /api/v1/documents/storage-usage": adapt(documentStorageUsage.GET),
+  "GET /api/v1/documents/{documentId}/content": adapt(documentContent.GET),
+  "PATCH /api/v1/documents/{documentId}": adapt(documentById.PATCH),
+  "DELETE /api/v1/documents/{documentId}": adapt(documentById.DELETE),
 };
 
 function matchTemplate(template: string, pathname: string): Record<string, string> | null {
@@ -221,6 +233,9 @@ await defineProductContractTests({
     { method: "GET", path: "/api/v1/me", skipPermissionCheck: true, skipProductAccessCheck: true },
   ],
   openApi: () => buildOpenApiDocument(),
+  openApiOptions: {
+    rawResponseOperations: ["getDocumentContent"],
+  },
 });
 
 describe("Kontrakt warstwy route() + requireUser() + assertPermission() (etap 0)", () => {

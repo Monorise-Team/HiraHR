@@ -417,3 +417,159 @@ describe("RLS i ograniczenia tabel urlopów (etap 2, ADR-0104)", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("RLS i ograniczenia tabel akt osobowych (etap 3, ADR-0104)", () => {
+  const STAGE3_TABLES = ["employee_documents", "document_access_log"] as const;
+  const annaEmployee = uuidv7();
+  const celinaEmployee = uuidv7();
+  const sampleSha256 = "a".repeat(64);
+
+  it("obie tabele mają włączone i wymuszone RLS, a dziennik dostępu nie pozwala na UPDATE ani DELETE", async () => {
+    const rows = await db.$queryRaw<{ relname: string; relrowsecurity: boolean; relforcerowsecurity: boolean }[]>`
+      SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace AND relname = ANY(${[...STAGE3_TABLES]})
+      ORDER BY relname
+    `;
+    expect(rows).toHaveLength(STAGE3_TABLES.length);
+    for (const row of rows) expect(row).toMatchObject({ relrowsecurity: true, relforcerowsecurity: true });
+
+    const privileges = await db.$queryRaw<
+      { table: string; canSelect: boolean; canInsert: boolean; canUpdate: boolean; canDelete: boolean }[]
+    >`
+      SELECT relname AS "table",
+             has_table_privilege(current_user, oid, 'SELECT') AS "canSelect",
+             has_table_privilege(current_user, oid, 'INSERT') AS "canInsert",
+             has_table_privilege(current_user, oid, 'UPDATE') AS "canUpdate",
+             has_table_privilege(current_user, oid, 'DELETE') AS "canDelete"
+      FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname = ANY(${[...STAGE3_TABLES]})
+      ORDER BY relname
+    `;
+    expect(privileges).toEqual([
+      { table: "document_access_log", canSelect: true, canInsert: true, canUpdate: false, canDelete: false },
+      { table: "employee_documents", canSelect: true, canInsert: true, canUpdate: true, canDelete: true },
+    ]);
+  });
+
+  it("izoluje dokumenty i wpisy dziennika między firmami, a bez kontekstu nie zwraca nic", async () => {
+    const annaDocId = uuidv7();
+    const celinaDocId = uuidv7();
+    await withUser(db, anna, (tx) =>
+      tx.employeeDocument.create({
+        data: {
+          id: annaDocId,
+          organizationId: acme,
+          employeeId: annaEmployee,
+          category: "B",
+          title: "Umowa o pracę",
+          fileName: "umowa.pdf",
+          contentType: "application/pdf",
+          sizeBytes: 128,
+          sha256: sampleSha256,
+          storageKey: `documents/${acme}/${annaEmployee}/${annaDocId}`,
+          encryptionKeyId: "k1",
+          visibleToEmployee: true,
+          uploadedByAccountId: anna.accountId,
+        },
+      }),
+    );
+    await withUser(db, celina, (tx) =>
+      tx.employeeDocument.create({
+        data: {
+          id: celinaDocId,
+          organizationId: globex,
+          employeeId: celinaEmployee,
+          category: "B",
+          title: "Umowa Globex",
+          fileName: "umowa.pdf",
+          contentType: "application/pdf",
+          sizeBytes: 128,
+          sha256: sampleSha256,
+          storageKey: `documents/${globex}/${celinaEmployee}/${celinaDocId}`,
+          encryptionKeyId: "k1",
+          visibleToEmployee: false,
+          uploadedByAccountId: celina.accountId,
+        },
+      }),
+    );
+
+    expect(await withUser(db, anna, (tx) => tx.employeeDocument.count())).toBe(1);
+    expect(await withUser(db, celina, (tx) => tx.employeeDocument.count())).toBe(1);
+    expect(await db.employeeDocument.count()).toBe(0);
+
+    // Próba zapisu dokumentu dla innej firmy jest odrzucana przez RLS
+    const foreignId = uuidv7();
+    await expect(
+      withUser(db, anna, (tx) =>
+        tx.employeeDocument.create({
+          data: {
+            id: foreignId,
+            organizationId: globex,
+            employeeId: celinaEmployee,
+            category: "A",
+            title: "Obcy",
+            fileName: "obcy.pdf",
+            contentType: "application/pdf",
+            sizeBytes: 64,
+            sha256: sampleSha256,
+            storageKey: `documents/${globex}/${celinaEmployee}/${foreignId}`,
+            encryptionKeyId: "k1",
+            uploadedByAccountId: anna.accountId,
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+
+    await withUser(db, anna, (tx) => tx.employeeDocument.delete({ where: { id: annaDocId } }));
+    await withUser(db, celina, (tx) => tx.employeeDocument.delete({ where: { id: celinaDocId } }));
+  });
+
+  it("dziennik akt osobowych jest tylko do dopisywania i wymaga zalogowanego aktora", async () => {
+    const docId = uuidv7();
+    const entry = await withUser(db, anna, (tx) =>
+      tx.documentAccessLog.create({
+        data: {
+          id: uuidv7(),
+          organizationId: acme,
+          actorAccountId: anna.accountId,
+          employeeId: annaEmployee,
+          documentId: docId,
+          documentTitle: "Umowa o pracę",
+          category: "B",
+          action: "UPLOAD",
+        },
+      }),
+    );
+
+    expect(await withUser(db, anna, (tx) => tx.documentAccessLog.count({ where: { id: entry.id } }))).toBe(1);
+    expect(await withUser(db, celina, (tx) => tx.documentAccessLog.count({ where: { id: entry.id } }))).toBe(0);
+    expect(await db.documentAccessLog.count({ where: { id: entry.id } })).toBe(0);
+
+    // Rola aplikacji nie może zmienić ani usunąć wpisu dziennika
+    await expect(
+      withUser(db, anna, (tx) =>
+        tx.documentAccessLog.update({ where: { id: entry.id }, data: { documentTitle: "Zmieniony" } }),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      withUser(db, anna, (tx) => tx.documentAccessLog.delete({ where: { id: entry.id } })),
+    ).rejects.toThrow();
+
+    // Wpis w imieniu innej osoby odrzuca polityka RLS (actor_account_id = current_account_id())
+    await expect(
+      withUser(db, anna, (tx) =>
+        tx.documentAccessLog.create({
+          data: {
+            id: uuidv7(),
+            organizationId: acme,
+            actorAccountId: bartek.accountId,
+            employeeId: annaEmployee,
+            documentId: docId,
+            documentTitle: "Podszyty wpis",
+            category: "B",
+            action: "DOWNLOAD",
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+  });
+});
