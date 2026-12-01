@@ -1,7 +1,7 @@
 import "server-only";
 import type { PermissionSnapshot } from "@monorise-team/permissions";
 import { CoreApiError, type CoreClient } from "@monorise-team/sdk";
-import type { LeaveType } from "@hirahr/contracts";
+import { HIRAHR_PERMISSIONS, type LeaveType } from "@hirahr/contracts";
 import { formatLeavePeriod, formatWorkingDays, LEAVE_TYPE_LABELS } from "@/lib/leave-format";
 import { config } from "./config";
 import { getMachineCoreClient } from "./core";
@@ -254,6 +254,8 @@ export async function resolveLeaveApproverAccountIds(
           organizationId: params.organizationId,
           accountId: leader.accountId,
         });
+        // Bez włączonego HiraHR lider nie otworzy wniosku, więc nie wysyłamy mu e-maila
+        if (!snapshot.products.includes(HIRAHR_PERMISSIONS.product)) return null;
         const access = leaveAccessFor(
           { employeeId: leaderEmployeeId },
           snapshot,

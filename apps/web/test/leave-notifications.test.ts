@@ -375,6 +375,18 @@ describe("adresaci i best-effort wysyłka e-maili (leave-notifications)", () => 
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).not.toContain("Jan");
     expect(warnings[0]).not.toContain(JAN_ACC);
+
+    // Lider z rolą, ale bez włączonego HiraHR, nie dostaje e-maila (nie otworzy wniosku)
+    const withoutProduct = await resolveLeaveApproverAccountIds(
+      { organizationId: ORG_ID, personEmployeeId: ANNA_EMP, directory },
+      {
+        getPermissionSnapshot: async ({ accountId }) =>
+          accountId === JAN_ACC
+            ? makeSnapshot(JAN_ACC, { unitId: UNIT_MAGAZYN, products: [] })
+            : makeSnapshot(MAREK_ACC, { unitId: UNIT_LOGISTYKA }),
+      },
+    );
+    expect(withoutProduct).toEqual([MAREK_ACC]);
   });
 
   it("wysyła e-maile w trybie best-effort, pomija akcje na sobie i nigdy nie rzuca przy błędzie Core", async () => {
