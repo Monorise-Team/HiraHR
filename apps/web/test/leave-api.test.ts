@@ -34,14 +34,20 @@ import { invalidateDirectoryCache } from "@/server/core-directory";
 import {
   CORE_DIRECTORY_READ_SCOPE,
   CORE_EVENTS_READ_SCOPE,
+  CORE_NOTIFICATIONS_SEND_SCOPE,
   CORE_PERMISSIONS_READ_SCOPE,
   CORE_PERMISSIONS_REGISTER_SCOPE,
 } from "@/server/core-machine";
 import { getDb } from "@/server/db";
 import { generateKeyEntry } from "@/server/field-encryption";
+import { HIRAHR_LEAVE_NOTIFICATION_CATEGORY } from "@/server/leave-notifications";
 import { isOverlapViolation } from "@/server/leave-service";
 import { invalidatePermissionCache } from "@/server/permissions";
-import { createFakeCoreWithUnitsFetch } from "./helpers/fake-core-units";
+import {
+  createFakeCoreWithUnitsFetch,
+  type CapturedNotificationRequest,
+  type NotificationFault,
+} from "./helpers/fake-core-units";
 
 const API = "http://hira.localhost:3600";
 const BASE = `${API}/api/v1`;
@@ -85,6 +91,8 @@ let anna: CreatedEmployeeWithAccount;
 let piotr: CreatedEmployeeWithAccount;
 /** Wymiar pracy z Core dopisywany do odpowiedzi katalogu (atrapa go nie zwraca). */
 const schedules = new Map<string, Record<string, number>>();
+let capturedNotifications: CapturedNotificationRequest[] = [];
+let notificationFault: NotificationFault | null = null;
 
 function withSchedules(inner: typeof fetch): typeof fetch {
   return (async (input: string | URL | Request, init?: RequestInit) => {
@@ -175,12 +183,14 @@ beforeAll(async () => {
           CORE_PERMISSIONS_READ_SCOPE,
           CORE_DIRECTORY_READ_SCOPE,
           CORE_EVENTS_READ_SCOPE,
+          CORE_NOTIFICATIONS_SEND_SCOPE,
         ],
       },
     ],
   });
   process.env.CORE_AUTH_URL = FAKE_CORE_URL;
   process.env.CORE_API_URL = FAKE_CORE_URL;
+  process.env.HIRAHR_APP_URL = "http://hirahr.localhost:3600";
   process.env.HIRAHR_FIELD_ENCRYPTION_KEYS = generateKeyEntry("test1");
   delete process.env.HIRAHR_CORE_JWKS;
 });
@@ -188,6 +198,8 @@ beforeAll(async () => {
 beforeEach(() => {
   fakeCore.reset();
   schedules.clear();
+  capturedNotifications = [];
+  notificationFault = null;
   setCoreRetryForTests(false);
   invalidatePermissionCache();
   invalidateDirectoryCache();
@@ -216,12 +228,21 @@ beforeEach(() => {
   anna = acme.addEmployee({ firstName: "Anna", lastName: "Nowak", products: ["hirahr"], unitIds: [magazynId] });
   piotr = acme.addEmployee({ firstName: "Piotr", lastName: "Żółkiewski", products: ["hirahr"], unitIds: [finanseId] });
 
+  acme.addUnitMember({ unitId: magazynId, employeeId: jan.employeeId, role: "LEADER" });
+
   acme.assignRole({ accountId: ewa.accountId, roleId: hrRole, scope: { type: "ORGANIZATION" } });
   acme.assignRole({ accountId: kasia.accountId, roleId: hrRole, scope: { type: "UNIT", unitId: krakow.id } });
   acme.assignRole({ accountId: jan.accountId, roleId: managerRole, scope: { type: "UNIT", unitId: magazynId } });
   acme.assignRole({ accountId: anna.accountId, roleId: employeeRole, scope: { type: "ORGANIZATION" } });
 
-  vi.spyOn(globalThis, "fetch").mockImplementation(withSchedules(createFakeCoreWithUnitsFetch(fakeCore)));
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    withSchedules(
+      createFakeCoreWithUnitsFetch(fakeCore, {
+        onNotification: (captured) => capturedNotifications.push(captured),
+        getNotificationFault: () => notificationFault,
+      }),
+    ),
+  );
 });
 
 afterEach(() => {
@@ -595,5 +616,146 @@ describe("ograniczenie nakładania się w bazie", () => {
     expect(error).not.toBeNull();
     expect(isOverlapViolation(error)).toBe(true);
     expect(isOverlapViolation(new Error("inny błąd"))).toBe(false);
+  });
+});
+
+describe("powiadomienia e-mail o urlopach (etap 2b)", () => {
+  it("wysyła e-maile przy wniosku, decyzji, wpisie kadr i wycofaniu oraz pilnuje reguły wycofania wpisu kadr", async () => {
+    await setEntitlement(anna, 26);
+
+    // 1. Wniosek Anny -> e-mail wyłącznie do Jana (lidera Magazynu), nie do Ewy, Kasi ani Anny
+    const requested = await createRequest(anna, {
+      type: "VACATION",
+      startDate: `${YEAR}-08-04`,
+      endDate: `${YEAR}-08-08`,
+      note: "Urlop nad morzem",
+    });
+    expect(requested.status).toBe(201);
+    const reqId = requested.body.data.id as string;
+    expect(capturedNotifications).toHaveLength(1);
+    expect(capturedNotifications[0]).toMatchObject({
+      organizationId: acme.id,
+      idempotencyKey: `hirahr:leave:requested:${reqId}:${jan.accountId}`,
+      body: {
+        recipientAccountId: jan.accountId,
+        category: HIRAHR_LEAVE_NOTIFICATION_CATEGORY,
+        title: "Wniosek urlopowy do akceptacji: Anna Nowak",
+        actionUrl: "http://hirahr.localhost:3600/#urlopy",
+      },
+    });
+    expect(capturedNotifications[0]?.body.body).toContain("Uwagi: „Urlop nad morzem”.");
+
+    // 2. Akceptacja przez Jana -> e-mail do Anny
+    const approved = await decide(jan, reqId, "APPROVE", "Miłego wypoczynku");
+    expect(approved.status).toBe(200);
+    expect(capturedNotifications).toHaveLength(2);
+    expect(capturedNotifications[1]).toMatchObject({
+      organizationId: acme.id,
+      idempotencyKey: `hirahr:leave:decided:${reqId}:${anna.accountId}:APPROVED`,
+      body: {
+        recipientAccountId: anna.accountId,
+        category: HIRAHR_LEAVE_NOTIFICATION_CATEGORY,
+        title: "Urlop zaakceptowany",
+      },
+    });
+    expect(capturedNotifications[1]?.body.body).toContain("Decyzja: Jan Kierownik.");
+    expect(capturedNotifications[1]?.body.body).toContain("Uzasadnienie: „Miłego wypoczynku”.");
+
+    // 3. Wycofanie zaakceptowanego przyszłego wniosku przez Annę -> e-mail do Jana
+    const selfCancelled = await cancel(anna, reqId);
+    expect(selfCancelled.status).toBe(200);
+    expect(capturedNotifications).toHaveLength(3);
+    expect(capturedNotifications[2]).toMatchObject({
+      organizationId: acme.id,
+      idempotencyKey: `hirahr:leave:cancelled:${reqId}:${jan.accountId}`,
+      body: {
+        recipientAccountId: jan.accountId,
+        category: HIRAHR_LEAVE_NOTIFICATION_CATEGORY,
+        title: "Urlop wycofany: Anna Nowak",
+      },
+    });
+
+    // 4. Wycofanie własnego oczekującego wniosku przez Annę -> bez e-maila
+    const pendingReq = await createRequest(anna, {
+      type: "VACATION",
+      startDate: `${YEAR}-08-11`,
+      endDate: `${YEAR}-08-12`,
+    });
+    expect(pendingReq.status).toBe(201);
+    expect(capturedNotifications).toHaveLength(4);
+    expect((await cancel(anna, pendingReq.body.data.id)).status).toBe(200);
+    expect(capturedNotifications).toHaveLength(4);
+
+    // 5. Wpis kadr (Ewa) za Annę w przyszłości -> e-mail do Anny (bez Jana), Anna nie wycofa wpisu kadr (403)
+    const hrEntry = await createRequest(ewa, {
+      type: "VACATION",
+      startDate: `${YEAR}-09-01`,
+      endDate: `${YEAR}-09-02`,
+      employeeId: anna.employeeId,
+    });
+    expect(hrEntry.status).toBe(201);
+    const hrEntryId = hrEntry.body.data.id as string;
+    expect(capturedNotifications).toHaveLength(5);
+    expect(capturedNotifications[4]).toMatchObject({
+      organizationId: acme.id,
+      idempotencyKey: `hirahr:leave:entered:${hrEntryId}:${anna.accountId}`,
+      body: {
+        recipientAccountId: anna.accountId,
+        category: HIRAHR_LEAVE_NOTIFICATION_CATEGORY,
+        title: "Kadry wpisały Twoją nieobecność",
+      },
+    });
+    expect(capturedNotifications[4]?.body.body).toContain("Wpis: Ewa Kadrowa.");
+
+    const ownList = await call(requestsRoute.GET, "/leave/requests", { token: await tokenFor(anna) });
+    const hrItem = ownList.body.data.find((item: { id: string }) => item.id === hrEntryId);
+    expect(hrItem.access.canCancel).toBe(false);
+    expect((await cancel(anna, hrEntryId)).status).toBe(403);
+
+    const hrCancelled = await cancel(ewa, hrEntryId);
+    expect(hrCancelled.status).toBe(200);
+    expect(capturedNotifications).toHaveLength(6);
+    expect(capturedNotifications[5]).toMatchObject({
+      organizationId: acme.id,
+      idempotencyKey: `hirahr:leave:cancelled:${hrEntryId}:${anna.accountId}`,
+      body: {
+        recipientAccountId: anna.accountId,
+        category: HIRAHR_LEAVE_NOTIFICATION_CATEGORY,
+        title: "Wycofano Twoją nieobecność",
+      },
+    });
+    expect(capturedNotifications[5]?.body.body).toContain("Wycofanie: Ewa Kadrowa.");
+
+    // 6. Zwolnienie lekarskie wpisane przez Ewę dla Anny -> e-mail tylko do Anny (z rodzajem), nic do Jana
+    const sickEntry = await createRequest(ewa, {
+      type: "SICK",
+      startDate: `${YEAR}-10-06`,
+      endDate: `${YEAR}-10-07`,
+      employeeId: anna.employeeId,
+    });
+    expect(sickEntry.status).toBe(201);
+    expect(capturedNotifications).toHaveLength(7);
+    expect(capturedNotifications[6]?.body.recipientAccountId).toBe(anna.accountId);
+    expect(capturedNotifications[6]?.body.body).toContain("Zwolnienie lekarskie");
+
+    // Własne zwolnienie lekarskie wpisane przez kadry dla siebie -> bez e-maila
+    const ownSick = await createRequest(ewa, {
+      type: "SICK",
+      startDate: `${YEAR}-02-10`,
+      endDate: `${YEAR}-02-11`,
+    });
+    expect(ownSick.status).toBe(201);
+    expect(capturedNotifications).toHaveLength(7);
+
+    // 7. Awaria powiadomień Core (503) nie psuje złożenia wniosku (201)
+    notificationFault = { status: 503 };
+    const resilient = await createRequest(anna, {
+      type: "VACATION",
+      startDate: `${YEAR}-11-03`,
+      endDate: `${YEAR}-11-04`,
+    });
+    expect(resilient.status).toBe(201);
+    expect(capturedNotifications.every((item) => item.body.category === HIRAHR_LEAVE_NOTIFICATION_CATEGORY)).toBe(true);
+    expect(capturedNotifications.every((item) => Boolean(item.idempotencyKey))).toBe(true);
   });
 });

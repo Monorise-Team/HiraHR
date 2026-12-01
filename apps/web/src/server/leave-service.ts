@@ -26,6 +26,13 @@ import { ApiFailure } from "./api";
 import type { Caller } from "./auth";
 import { getOrganizationDirectory, type DirectoryPerson, type OrganizationDirectory } from "./core-directory";
 import { getDb } from "./db";
+import { leaveAccessFor, type LeaveAccess } from "./leave-access";
+import {
+  notifyLeaveCancelled,
+  notifyLeaveDecided,
+  notifyLeaveEntered,
+  notifyLeaveRequested,
+} from "./leave-notifications";
 import { pageByOffset } from "./pagination";
 import { isVisibleStatus, PERSON_NOT_FOUND_MESSAGE, scopeCoversPerson } from "./people-access";
 import {
@@ -72,36 +79,7 @@ function yearBounds(year: number): { start: Date; end: Date } {
 
 // ── Dostęp ──────────────────────────────────────────────────────────────────
 
-export interface LeaveAccess {
-  readonly self: boolean;
-  /** Widzi saldo i wnioski osoby. */
-  readonly canView: boolean;
-  /** Rozpatruje oczekujące wnioski osoby (nigdy własne). */
-  readonly canDecide: boolean;
-  /** Kadry: saldo, wpisy za osobę, wycofanie dowolnego aktywnego wpisu. */
-  readonly canManage: boolean;
-  /** Widzi rodzaj „zwolnienie lekarskie” i uwagi do niego. */
-  readonly canSeeSick: boolean;
-}
-
-export function leaveAccessFor(
-  caller: Pick<Caller, "employeeId">,
-  snapshot: PermissionSnapshot,
-  employeeId: string,
-  unitIds: readonly string[],
-): LeaveAccess {
-  const keys = HIRAHR_PERMISSIONS.keys;
-  const self = caller.employeeId === employeeId;
-  const approve = scopeCoversPerson(scopeOf(snapshot, keys["leave.approve"]), employeeId, unitIds);
-  const manage = scopeCoversPerson(scopeOf(snapshot, keys["leave.manage"]), employeeId, unitIds);
-  return {
-    self,
-    canView: self || approve || manage,
-    canDecide: !self && (approve || manage),
-    canManage: manage,
-    canSeeSick: self || canOrganizationWide(snapshot, keys["leave.manage"]),
-  };
-}
+export { leaveAccessFor, type LeaveAccess };
 
 interface LeaveContext {
   readonly snapshot: PermissionSnapshot;
@@ -156,6 +134,7 @@ type LeaveRequestRow = {
   status: LeaveStatus;
   note: string | null;
   decisionNote: string | null;
+  requestedByAccountId: string;
   decidedByAccountId: string | null;
   decidedAt: Date | null;
   createdAt: Date;
@@ -171,14 +150,21 @@ const requestSelect = {
   status: true,
   note: true,
   decisionNote: true,
+  requestedByAccountId: true,
   decidedByAccountId: true,
   decidedAt: true,
   createdAt: true,
 } as const;
 
-function canCancel(row: Pick<LeaveRequestRow, "status" | "startDate">, access: LeaveAccess, today: string): boolean {
-  if (row.status === "PENDING") return access.self || access.canManage;
-  if (row.status === "APPROVED") return access.canManage || (access.self && toIsoDate(row.startDate)! > today);
+function canCancel(
+  row: Pick<LeaveRequestRow, "status" | "startDate" | "requestedByAccountId">,
+  access: LeaveAccess,
+  callerAccountId: string,
+  today: string,
+): boolean {
+  const isSelfSubmitted = access.self && row.requestedByAccountId === callerAccountId;
+  if (row.status === "PENDING") return isSelfSubmitted || access.canManage;
+  if (row.status === "APPROVED") return access.canManage || (isSelfSubmitted && toIsoDate(row.startDate)! > today);
   return false;
 }
 
@@ -186,6 +172,7 @@ function toRequestView(
   row: LeaveRequestRow,
   directory: OrganizationDirectory,
   access: LeaveAccess,
+  callerAccountId: string,
   today: string,
 ): LeaveRequest {
   const masked = row.type === "SICK" && !access.canSeeSick;
@@ -207,7 +194,7 @@ function toRequestView(
     decidedAt: row.decidedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     access: {
-      canCancel: canCancel(row, access, today),
+      canCancel: canCancel(row, access, callerAccountId, today),
       canDecide: row.status === "PENDING" && access.canDecide,
     },
   };
@@ -497,7 +484,36 @@ export async function createLeaveRequest(caller: Caller, raw: unknown): Promise<
       throw error;
     }
   });
-  return toRequestView(row, context.directory, access, todayInPoland());
+  if (status === "PENDING") {
+    await notifyLeaveRequested({
+      organizationId: caller.organizationId,
+      request: {
+        id: row.id,
+        employeeId: row.employeeId,
+        type: row.type,
+        startDate: input.startDate,
+        endDate: input.endDate,
+        workingDays: row.workingDays,
+        note: row.note,
+      },
+      directory: context.directory,
+    });
+  } else if (!access.self) {
+    await notifyLeaveEntered({
+      organizationId: caller.organizationId,
+      request: {
+        id: row.id,
+        employeeId: row.employeeId,
+        type: row.type,
+        startDate: input.startDate,
+        endDate: input.endDate,
+        workingDays: row.workingDays,
+      },
+      actorAccountId: caller.accountId,
+      directory: context.directory,
+    });
+  }
+  return toRequestView(row, context.directory, access, caller.accountId, todayInPoland());
 }
 
 async function loadRequest(
@@ -549,12 +565,27 @@ export async function decideLeaveRequest(caller: Caller, requestId: string, raw:
     }
     return tx.leaveRequest.findUniqueOrThrow({ where: { id: requestId }, select: requestSelect });
   });
-  return toRequestView(updated, context.directory, context.access, todayInPoland());
+  await notifyLeaveDecided({
+    organizationId: caller.organizationId,
+    request: {
+      id: updated.id,
+      employeeId: updated.employeeId,
+      type: updated.type,
+      startDate: toIsoDate(updated.startDate)!,
+      endDate: toIsoDate(updated.endDate)!,
+      workingDays: updated.workingDays,
+      decisionNote: updated.decisionNote,
+    },
+    decision: updated.status === "APPROVED" ? "APPROVED" : "REJECTED",
+    deciderAccountId: caller.accountId,
+    directory: context.directory,
+  });
+  return toRequestView(updated, context.directory, context.access, caller.accountId, todayInPoland());
 }
 
 /**
- * Wycofanie: oczekujący wniosek wycofuje sama osoba albo kadry; zaakceptowany sama osoba przed jego początkiem,
- * a kadry zawsze (korekta). Wycofany wpis zostaje w historii.
+ * Wycofanie: wniosek złożony samodzielnie wycofuje sama osoba (oczekujący zawsze, zaakceptowany przed jego
+ * początkiem) albo kadry; wpis dodany przez kadry mogą wycofać wyłącznie kadry. Wycofany wpis zostaje w historii.
  */
 export async function cancelLeaveRequest(caller: Caller, requestId: string): Promise<LeaveRequest> {
   const { row, context } = await loadRequest(caller, requestId);
@@ -562,14 +593,13 @@ export async function cancelLeaveRequest(caller: Caller, requestId: string): Pro
   if (!ACTIVE_STATUSES.includes(row.status)) {
     throw new ApiFailure(409, "CONFLICT", "Wniosek jest już zamknięty");
   }
-  if (!canCancel(row, context.access, today)) {
-    throw new ApiFailure(
-      403,
-      "PERMISSION_DENIED",
-      context.access.self
-        ? "Rozpoczętego urlopu nie można wycofać samodzielnie; skontaktuj się z kadrami"
-        : "Brak uprawnienia do wycofania tego wniosku",
-    );
+  if (!canCancel(row, context.access, caller.accountId, today)) {
+    const message = !context.access.self
+      ? "Brak uprawnienia do wycofania tego wniosku"
+      : row.requestedByAccountId !== caller.accountId
+        ? "Wpis dodany przez kadry mogą wycofać tylko kadry"
+        : "Rozpoczętego urlopu nie można wycofać samodzielnie; skontaktuj się z kadrami";
+    throw new ApiFailure(403, "PERMISSION_DENIED", message);
   }
   const updated = await withUser(getDb(), caller, async (tx) => {
     const result = await tx.leaveRequest.updateMany({
@@ -581,7 +611,22 @@ export async function cancelLeaveRequest(caller: Caller, requestId: string): Pro
     }
     return tx.leaveRequest.findUniqueOrThrow({ where: { id: requestId }, select: requestSelect });
   });
-  return toRequestView(updated, context.directory, context.access, today);
+  await notifyLeaveCancelled({
+    organizationId: caller.organizationId,
+    request: {
+      id: updated.id,
+      employeeId: updated.employeeId,
+      type: updated.type,
+      startDate: toIsoDate(updated.startDate)!,
+      endDate: toIsoDate(updated.endDate)!,
+      workingDays: updated.workingDays,
+    },
+    previousStatus: row.status === "APPROVED" ? "APPROVED" : "PENDING",
+    cancelledBySelf: context.access.self,
+    actorAccountId: caller.accountId,
+    directory: context.directory,
+  });
+  return toRequestView(updated, context.directory, context.access, caller.accountId, today);
 }
 
 function isRequestCursor(value: unknown): value is { d: string; id: string } {
@@ -637,7 +682,7 @@ export async function listLeaveRequests(
         directory.unitsByEmployee.get(row.employeeId) ?? [],
       );
       if (!access.canDecide) continue;
-      items.push(toRequestView(row, directory, access, today));
+      items.push(toRequestView(row, directory, access, caller.accountId, today));
     }
     return pageByOffset(items, query.cursor, query.limit);
   }
@@ -668,7 +713,7 @@ export async function listLeaveRequests(
   const page = rows.slice(0, query.limit);
   const last = page[page.length - 1];
   return {
-    items: page.map((row) => toRequestView(row, context.directory, context.access, today)),
+    items: page.map((row) => toRequestView(row, context.directory, context.access, caller.accountId, today)),
     nextCursor: rows.length > query.limit && last ? encodeCursor({ d: toIsoDate(last.startDate), id: last.id }) : null,
   };
 }

@@ -27,7 +27,7 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
 - **Tożsamość żądania:** wyłącznie `requireUser(request)` w `src/server/auth.ts`. Zwraca `Caller` (`organizationId`, `accountId`, `employeeId`, `context`, `session`, `token`).
 - **Klient Core SDK (`src/server/core.ts` i `src/server/core-machine.ts`):**
   - `createUserCoreClient(session)`: wywołania w imieniu zalogowanej osoby (`GET /core/v1/me` dla `GET /api/v1/me`).
-  - `getMachineCoreClient()`: token maszynowy OAuth 2.1 (`client_credentials`, zakresy `core:permissions.read core:directory.read core:events.read`), buforowany do 30 s przed wygaśnięciem z pojedynczym odświeżaniem w locie (`single-flight`).
+  - `getMachineCoreClient()`: token maszynowy OAuth 2.1 (`client_credentials`, zakresy `core:permissions.read core:directory.read core:events.read core:notifications.send`), buforowany do 30 s przed wygaśnięciem z pojedynczym odświeżaniem w locie (`single-flight`).
   - Oba klienty ponawiają żądania przy krótkich błędach sieci i statusach `429`, `502`, `503`, `504` (`DEFAULT_CORE_RETRY`: 3 próby, 200 do 2000 ms). Przy trwałej awarii serwer odmawia bezpiecznie kodem `503` (fail-closed).
 
 ## Kartoteka (etap 1)
@@ -40,7 +40,7 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
 ## Urlopy i nieobecności (etap 2)
 
 - **Kalendarz pracy (`src/lib/polish-calendar.ts`, wspólny dla serwera i interfejsu):** 14 polskich dni ustawowo wolnych (10 stałych z Wigilią od 2025 roku, Wielkanoc z algorytmu Meeusa, Poniedziałek Wielkanocny, Zielone Świątki, Boże Ciało) i `countWorkingDays(from, to, schedule)`: dzień pracy to dzień z wymiarem pracy z Core większym od zera, który nie jest świętem; bez wymiaru poniedziałek–piątek. Ten sam sposób liczenia co w TimoTime.
-- **Katalog Core:** `core-directory.ts` trzyma też `scheduleByEmployee` (`effectiveWorkSchedule`, minuty na dzień tygodnia ISO) i `leadersByUnit` (członkostwa z rolą `LEADER`, przyszli adresaci e-maili).
+- **Katalog Core:** `core-directory.ts` trzyma też `scheduleByEmployee` (`effectiveWorkSchedule`, minuty na dzień tygodnia ISO) i `leadersByUnit` (członkostwa z rolą `LEADER`, adresaci e-maili o wnioskach urlopowych).
 - **Dostęp (`src/server/leave-service.ts`, `leaveAccessFor`):**
   - sama osoba widzi swoje saldo i wnioski bez ról; składa wnioski z `leave.request` (status „oczekuje”),
   - `leave.approve` obejmujące osobę: wgląd i decyzja o oczekujących wnioskach, nigdy własnych,
@@ -49,8 +49,8 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
   - kalendarz zespołu: pełny wgląd (rodzaj, oczekujące) jak wyżej, a osoby z tych samych jednostek i z `employees.read` widzą tylko zaakceptowane nieobecności bez rodzaju.
 - **Saldo:** wymiar + urlop zaległy − wykorzystane (zaakceptowane) − zaplanowane (oczekujące) dla urlopu wypoczynkowego i na żądanie w danym roku. Podpowiedź wymiaru: podstawa 20/26 × etat obecnej umowy o pracę, w górę do pełnego dnia (art. 154 § 2 KP). Urlop na żądanie najwyżej 4 dni w roku (art. 167² KP), urlop z puli nie przechodzi przez przełom roku.
 - **Wyścigi:** tworzenie wniosku, decyzja i zmiana salda biorą blokadę transakcji jednej osoby (`pg_advisory_xact_lock`); nakładanie się aktywnych wpisów blokuje też baza (EXCLUDE), a `isOverlapViolation` zamienia ten błąd na `409`.
-- **Interfejs:** `components/LeaveView.tsx` (widok `#urlopy`: moje saldo z wyborem roku, do akceptacji, moje wnioski, kalendarz), `components/LeaveParts.tsx` (saldo, lista wniosków z akcjami z `access`, okno wniosku z podglądem dni pracy, okno salda z podpowiedzią z etatu), `components/TeamCalendar.tsx` (miesiąc, filtr jednostki, weekendy i święta), `components/LeaveSection.tsx` (urlopy na karcie osoby i w „Mój profil”: saldo, ostatnie wnioski, „Ustal saldo” i „Wpisz nieobecność” dla kadr); pomocnicze `leave-ui.ts`.
-- **Jeszcze nie ma (etap 2b):** e-maile przez Core do liderów jednostek i do składającego (kategoria powiadomień `hirahr.leave` i zakres `core:notifications.send` dla `hirahr-web` wymagają zmiany w MonoriseCore).
+- **Interfejs:** `components/LeaveView.tsx` (widok `#urlopy`: moje saldo z wyborem roku, do akceptacji, moje wnioski, kalendarz), `components/LeaveParts.tsx` (saldo, lista wniosków z akcjami z `access`, okno wniosku z podglądem dni pracy, okno salda z podpowiedzią z etatu), `components/TeamCalendar.tsx` (miesiąc, filtr jednostki, weekendy i święta), `components/LeaveSection.tsx` (urlopy na karcie osoby i w „Mój profil”: saldo, ostatnie wnioski, „Ustal saldo” i „Wpisz nieobecność” dla kadr); wspólne formatowanie w `src/lib/leave-format.ts` re-eksportowane przez `leave-ui.ts`.
+- **Powiadomienia e-mail (etap 2b, `src/server/leave-notifications.ts`):** po zatwierdzeniu transakcji HiraHR wysyła e-maile w trybie best-effort przez MonoriseCore (`POST /core/v1/organizations/{id}/notifications`, kategoria `hirahr.leave`, zakres `core:notifications.send`, klucz `Idempotency-Key` i limit 3 s) z linkiem `${HIRAHR_APP_URL}/#urlopy`. Własny wniosek `PENDING` i wycofanie własnego zaakceptowanego wniosku trafiają do aktywnych liderów jednostek pracownika z `canDecide`; decyzja, wpis kadr dla innej osoby i wycofanie przez inną osobę trafiają do pracownika (wycofanie własnego `PENDING` i wpis za samego siebie nie wysyłają e-maila). Zwolnienie lekarskie w wiadomościach do liderów jest maskowane jako „Nieobecność” bez uwag, a pracownik widzi jego prawdziwy rodzaj. Ograniczenie: adresatami są wyłącznie liderzy bezpośrednich jednostek pracownika (bez jednostek nadrzędnych), ponieważ maszynowy katalog Core nie udostępnia drzewa jednostek.
 
 ## Uprawnienia, role i kanał zdarzeń
 
