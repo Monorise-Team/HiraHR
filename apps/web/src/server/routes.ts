@@ -10,15 +10,18 @@ import {
   CalendarAbsence,
   CreateContractInput,
   CreateLeaveRequestInput,
+  CreatePositionInput,
   DecideLeaveRequestInput,
+  DOCUMENT_CONTENT_TYPES,
+  DocumentCategory,
+  DocumentsSummary,
+  DocumentStorageUsage,
+  EmployeeDocument,
+  EmploymentContract,
+  Health,
   LeaveBalance,
   LeaveRequest,
   LeaveStatus,
-  UpdateLeaveEntitlementInput,
-  WorkingDays,
-  CreatePositionInput,
-  EmploymentContract,
-  Health,
   Me,
   PersonCard,
   PersonListItem,
@@ -27,16 +30,19 @@ import {
   SensitiveData,
   Unit,
   UpdateContractInput,
+  UpdateDocumentInput,
+  UpdateLeaveEntitlementInput,
   UpdatePositionInput,
   UpdateProfileInput,
   UpdateSensitiveInput,
+  WorkingDays,
   type ErrorCode,
 } from "@hirahr/contracts";
 import { z } from "zod";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-export type RouteTag = "System" | "Session" | "People" | "Contracts" | "Positions" | "Units" | "Leave";
+export type RouteTag = "System" | "Session" | "People" | "Contracts" | "Positions" | "Units" | "Leave" | "Documents";
 
 /**
  * Wymagane uwierzytelnienie trasy:
@@ -68,10 +74,16 @@ export const TAGS: readonly TagDefinition[] = [
       "Urlopy i nieobecności (etap 2, ADR-0104): roczne salda, wnioski z akceptacją kierownika, wpisy kadr " +
       "i kalendarz zespołu. Dni liczone w dniach pracy według wymiaru pracy z MonoriseCore i polskich świąt.",
   },
+  {
+    name: "Documents",
+    description:
+      "Akta osobowe w częściach A–E i dokumenty dodatkowe (etap 3, ADR-0104): szyfrowane pliki w magazynie " +
+      "zgodnym z S3, dziennik dostępu, terminy przechowywania (art. 94 pkt 9b KP) i limit miejsca firmy.",
+  },
 ];
 
 export type SuccessStatus = 200 | 201 | 204;
-export type ErrorStatus = 401 | 403 | 404 | 409 | 422 | 429 | 500 | 503;
+export type ErrorStatus = 401 | 403 | 404 | 409 | 413 | 422 | 429 | 500 | 503;
 export type RouteErrors = Partial<Record<ErrorStatus, readonly ErrorCode[]>>;
 
 export interface ParameterDefinition {
@@ -93,7 +105,7 @@ export interface RouteDefinition {
   auth: RouteAuth;
   /** Kod odpowiedzi sukcesu. */
   successStatus: SuccessStatus;
-  /** Czy odpowiedź sukcesu jest owinięta w kopertę `{ data, meta, error }` (nie dotyczy 204). */
+  /** Czy odpowiedź sukcesu jest owinięta w kopertę `{ data, meta, error }` (nie dotyczy 204 i odpowiedzi binarnych). */
   envelope: boolean;
   /** Lista ze stronicowaniem kursorowym (`meta.nextCursor`). */
   paginated?: boolean;
@@ -102,13 +114,22 @@ export interface RouteDefinition {
   /** Nazwa i schemat treści żądania (dla POST/PUT/PATCH). */
   requestBodySchemaName?: string;
   requestBodySchema?: z.ZodType;
+  /** Typ treści żądania (domyślnie `application/json`; np. `multipart/form-data` dla plików). */
+  requestBodyContentType?: "application/json" | "multipart/form-data";
+  /** Surowy schemat treści żądania (np. dla `multipart/form-data`, gdy brak schematu Zod). */
+  requestBodyRawSchema?: Record<string, unknown>;
   requestBodyRequired?: boolean;
   requestBodyDescription?: string;
-  /** Nazwa schematu danych w `components/schemas` (brak przy 204). */
+  /** Nazwa schematu danych w `components/schemas` (brak przy 204 i odpowiedziach binarnych). */
   dataSchemaName?: string;
   dataSchema?: z.ZodType;
   /** Nazwa schematu odpowiedzi w `components/schemas` dla odpowiedzi z kopertą (np. `MeResponse`). */
   responseSchemaName?: string;
+  /** Czy odpowiedź sukcesu jest strumieniem binarnym (poza kopertą JSON). */
+  binaryResponse?: {
+    readonly contentTypes: readonly string[];
+    readonly notModifiedDescription?: string;
+  };
   responseDescription: string;
   errors: RouteErrors;
 }
@@ -137,6 +158,13 @@ const REQUEST_ID: ParameterDefinition = {
   description: "Identyfikator wniosku urlopowego.",
   schema: UUID,
 };
+const DOCUMENT_ID: ParameterDefinition = {
+  name: "documentId",
+  in: "path",
+  required: true,
+  description: "Identyfikator dokumentu w aktach osobowych.",
+  schema: UUID,
+};
 const ISO_DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const PAGE_PARAMETERS: readonly ParameterDefinition[] = [
   {
@@ -159,6 +187,8 @@ const ACCESS_403 = ["PRODUCT_ACCESS_REQUIRED", "PERMISSION_DENIED"] as const;
 const NOT_FOUND = ["NOT_FOUND"] as const;
 const VALIDATION = ["VALIDATION_FAILED"] as const;
 const CONFLICT = ["CONFLICT"] as const;
+const QUOTA = ["STORAGE_QUOTA_EXCEEDED"] as const;
+const PAYLOAD_TOO_LARGE = ["PAYLOAD_TOO_LARGE"] as const;
 const INTERNAL = ["INTERNAL_ERROR"] as const;
 
 export const ROUTES = {
@@ -749,6 +779,202 @@ export const ROUTES = {
     dataSchema: LeaveBalance,
     responseSchemaName: "LeaveBalanceResponse",
     responseDescription: "Saldo po zmianie.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 404: NOT_FOUND, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+
+  // ── Akta osobowe i dokumenty (etap 3) ─────────────────────────────────────
+
+  listEmployeeDocuments: {
+    method: "GET",
+    path: `${API_PREFIX}/people/{employeeId}/documents`,
+    operationId: "listEmployeeDocuments",
+    tag: "Documents",
+    summary: "Dokumenty w aktach osobowych osoby",
+    description:
+      "Lista dokumentów osoby od najnowszych ze stronicowaniem kursorowym (`limit`, `cursor`) i opcjonalnym filtrem " +
+      "części (`category`). Sama osoba bez `hirahr.documents.read` widzi tylko dokumenty oznaczone jako widoczne dla pracownika.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    paginated: true,
+    parameters: [
+      EMPLOYEE_ID,
+      {
+        name: "category",
+        in: "query",
+        required: false,
+        description: "Część akt osobowych (`A`, `B`, `C`, `D`, `E`) albo `OTHER`.",
+        schema: DocumentCategory,
+      },
+      ...PAGE_PARAMETERS,
+    ],
+    dataSchemaName: "EmployeeDocumentList",
+    dataSchema: z.array(EmployeeDocument),
+    responseSchemaName: "EmployeeDocumentListResponse",
+    responseDescription: "Strona dokumentów osoby.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 404: NOT_FOUND, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  uploadEmployeeDocument: {
+    method: "POST",
+    path: `${API_PREFIX}/people/{employeeId}/documents`,
+    operationId: "uploadEmployeeDocument",
+    tag: "Documents",
+    summary: "Dodanie dokumentu do akt osobowych osoby",
+    description:
+      "Wymaga `hirahr.documents.manage` obejmującego osobę. Przyjmuje formularz `multipart/form-data` z plikiem `file` " +
+      "oraz polami metadanych (`category`, opcjonalnie `title`, `documentDate`, `visibleToEmployee`, `notes`). " +
+      "Typ pliku jest weryfikowany z bajtów magicznych; plik jest szyfrowany AES-256-GCM przed zapisem do magazynu S3, " +
+      "a operacja trafia do dziennika akt osobowych.",
+    auth: "user",
+    successStatus: 201,
+    envelope: true,
+    parameters: [EMPLOYEE_ID],
+    requestBodyContentType: "multipart/form-data",
+    requestBodyRawSchema: {
+      type: "object",
+      required: ["file", "category"],
+      properties: {
+        file: {
+          type: "string",
+          contentMediaType: "application/octet-stream",
+          description: "Plik dokumentu (PDF, PNG, JPEG, GIF, WebP, DOCX, XLSX, ODT, ODS).",
+        },
+        category: {
+          $ref: "#/components/schemas/DocumentCategory",
+        },
+        title: {
+          type: "string",
+          maxLength: 200,
+          description: "Tytuł dokumentu (domyślnie nazwa pliku bez rozszerzenia).",
+        },
+        documentDate: {
+          type: "string",
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+          description: "Opcjonalna data dokumentu (RRRR-MM-DD).",
+        },
+        visibleToEmployee: {
+          type: "string",
+          enum: ["true", "false"],
+          description: "Czy pracownik widzi dokument (domyślnie `true` dla A–C, `false` dla D, E, OTHER).",
+        },
+        notes: {
+          type: "string",
+          maxLength: 1000,
+          description: "Opcjonalne uwagi do dokumentu.",
+        },
+      },
+    },
+    requestBodyRequired: true,
+    requestBodyDescription: "Formularz `multipart/form-data` z plikiem i metadanymi dokumentu.",
+    dataSchemaName: "EmployeeDocument",
+    dataSchema: EmployeeDocument,
+    responseSchemaName: "EmployeeDocumentResponse",
+    responseDescription: "Dodany dokument w aktach osobowych.",
+    errors: {
+      401: AUTH_401,
+      403: ACCESS_403,
+      404: NOT_FOUND,
+      409: QUOTA,
+      413: PAYLOAD_TOO_LARGE,
+      422: VALIDATION,
+      500: INTERNAL,
+      503: INTERNAL,
+    },
+  },
+  getDocumentsSummary: {
+    method: "GET",
+    path: `${API_PREFIX}/people/{employeeId}/documents-summary`,
+    operationId: "getDocumentsSummary",
+    tag: "Documents",
+    summary: "Podsumowanie akt osobowych i termin przechowywania",
+    description:
+      "Zwraca liczby dokumentów widocznych dla oglądającego w każdej części (A–E, OTHER), termin przechowywania " +
+      "akt osobowych według umów o pracę (10 lat od końca roku ustania zatrudnienia, art. 94 pkt 9b KP) oraz `access`.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [EMPLOYEE_ID],
+    dataSchemaName: "DocumentsSummary",
+    dataSchema: DocumentsSummary,
+    responseSchemaName: "DocumentsSummaryResponse",
+    responseDescription: "Podsumowanie akt osobowych osoby.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 404: NOT_FOUND, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  getDocumentStorageUsage: {
+    method: "GET",
+    path: `${API_PREFIX}/documents/storage-usage`,
+    operationId: "getDocumentStorageUsage",
+    tag: "Documents",
+    summary: "Zużycie miejsca na dokumenty firmy",
+    description:
+      "Zwraca bieżące zużycie miejsca na dokumenty firmy, limit firmy, limit pojedynczego pliku oraz stan " +
+      "(`OK`, `WARNING` od 80%, `FULL` od 100%). Wymaga `hirahr.documents.manage` w dowolnym zakresie.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    dataSchemaName: "DocumentStorageUsage",
+    dataSchema: DocumentStorageUsage,
+    responseSchemaName: "DocumentStorageUsageResponse",
+    responseDescription: "Bieżące zużycie miejsca na dokumenty firmy.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 500: INTERNAL, 503: INTERNAL },
+  },
+  getDocumentContent: {
+    method: "GET",
+    path: `${API_PREFIX}/documents/{documentId}/content`,
+    operationId: "getDocumentContent",
+    tag: "Documents",
+    summary: "Pobranie zawartości dokumentu",
+    description:
+      "Odszyfrowuje dokument, weryfikuje jego SHA-256 i zwraca treść z nagłówkami bezpieczeństwa " +
+      "(`X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, " +
+      "`Cache-Control: private, no-cache`, `ETag` z SHA-256, `Content-Disposition` `inline` tylko dla PDF i obrazów). " +
+      "Odpowiedź `200` trafia do dziennika akt osobowych (`DOWNLOAD`); `304 Not Modified` nie dodaje wpisu.",
+    auth: "user",
+    successStatus: 200,
+    envelope: false,
+    parameters: [DOCUMENT_ID],
+    binaryResponse: {
+      contentTypes: DOCUMENT_CONTENT_TYPES,
+      notModifiedDescription: "Zawartość dokumentu nie zmieniła się (zgodny nagłówek If-None-Match).",
+    },
+    responseDescription: "Odszyfrowana zawartość dokumentu.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 404: NOT_FOUND, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  updateEmployeeDocument: {
+    method: "PATCH",
+    path: `${API_PREFIX}/documents/{documentId}`,
+    operationId: "updateEmployeeDocument",
+    tag: "Documents",
+    summary: "Zmiana metadanych dokumentu",
+    description:
+      "Wymaga `hirahr.documents.manage` obejmującego osobę. Zmienia tytuł, część akt, datę dokumentu, widoczność dla " +
+      "pracownika lub uwagi i dopisuje wpis `UPDATE` do dziennika akt osobowych.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [DOCUMENT_ID],
+    requestBodySchemaName: "UpdateDocumentInput",
+    requestBodySchema: UpdateDocumentInput,
+    dataSchemaName: "EmployeeDocument",
+    dataSchema: EmployeeDocument,
+    responseSchemaName: "EmployeeDocumentResponse",
+    responseDescription: "Dokument po zmianie metadanych.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 404: NOT_FOUND, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  deleteEmployeeDocument: {
+    method: "DELETE",
+    path: `${API_PREFIX}/documents/{documentId}`,
+    operationId: "deleteEmployeeDocument",
+    tag: "Documents",
+    summary: "Usunięcie dokumentu z akt osobowych",
+    description:
+      "Wymaga `hirahr.documents.manage` obejmującego osobę. Usuwa rekord z bazy i dopisuje wpis `DELETE` w jednej " +
+      "transakcji, a następnie usuwa zaszyfrowany obiekt z magazynu S3.",
+    auth: "user",
+    successStatus: 204,
+    envelope: false,
+    parameters: [DOCUMENT_ID],
+    responseDescription: "Dokument usunięty.",
     errors: { 401: AUTH_401, 403: ACCESS_403, 404: NOT_FOUND, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
   },
 } as const satisfies Record<string, RouteDefinition>;

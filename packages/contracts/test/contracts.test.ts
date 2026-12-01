@@ -205,4 +205,30 @@ describe("walidacja polskich danych kadrowych", () => {
     expect(UpdateContractInput.safeParse({}).success).toBe(false);
     expect(UpdateContractInput.safeParse({ notes: "Aneks" }).success).toBe(true);
   });
+
+  it("waliduje schematy dokumentów akt osobowych i kody błędów magazynu", async () => {
+    const { DEFAULT_VISIBLE_TO_EMPLOYEE, DOCUMENT_CATEGORIES, UpdateDocumentInput, UploadDocumentFields } =
+      await import("../src/index.js");
+    expect(ERROR_CODES).toContain("PAYLOAD_TOO_LARGE");
+    expect(ERROR_CODES).toContain("STORAGE_QUOTA_EXCEEDED");
+    expect(DOCUMENT_CATEGORIES).toEqual(["A", "B", "C", "D", "E", "OTHER"]);
+    expect(DEFAULT_VISIBLE_TO_EMPLOYEE).toEqual({
+      A: true,
+      B: true,
+      C: true,
+      D: false,
+      E: false,
+      OTHER: false,
+    });
+    expect(UploadDocumentFields.parse({ category: "B", title: "  Umowa  ", visibleToEmployee: "true" })).toEqual({
+      category: "B",
+      title: "Umowa",
+      visibleToEmployee: true,
+    });
+    expect(UploadDocumentFields.safeParse({ category: "B", title: "Umowa\u0000" }).success).toBe(false);
+    expect(UploadDocumentFields.safeParse({ category: "B", title: "Umowa\nDruga linia" }).success).toBe(false);
+    expect(UploadDocumentFields.safeParse({ category: "B", documentDate: "2026-02-30" }).success).toBe(false);
+    expect(UpdateDocumentInput.safeParse({}).success).toBe(false);
+    expect(UpdateDocumentInput.safeParse({ visibleToEmployee: true, notes: null }).success).toBe(true);
+  });
 });

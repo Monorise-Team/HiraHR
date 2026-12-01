@@ -9,16 +9,18 @@ import {
   type CalendarAbsence,
   type CreateContractInput,
   type CreateLeaveRequestInput,
+  type CreatePositionInput,
+  type CursorQuery,
   type DecideLeaveRequestInput,
+  type DocumentCategory,
+  type DocumentsSummary,
+  type DocumentStorageUsage,
+  type EmployeeDocument,
+  type EmploymentContract,
+  type ErrorCode,
   type LeaveBalance,
   type LeaveRequest,
   type LeaveStatus,
-  type UpdateLeaveEntitlementInput,
-  type WorkingDays,
-  type CreatePositionInput,
-  type CursorQuery,
-  type EmploymentContract,
-  type ErrorCode,
   type Me,
   type PaginatedResult,
   type PeopleListQuery,
@@ -29,9 +31,12 @@ import {
   type SensitiveData,
   type Unit,
   type UpdateContractInput,
+  type UpdateDocumentInput,
+  type UpdateLeaveEntitlementInput,
   type UpdatePositionInput,
   type UpdateProfileInput,
   type UpdateSensitiveInput,
+  type WorkingDays,
 } from "@hirahr/contracts";
 
 export class ApiError extends Error {
@@ -58,8 +63,22 @@ export interface ClientOptions {
 
 export type HiraHRClient = ReturnType<typeof createClient>;
 
+export interface UploadDocumentClientFields {
+  category: DocumentCategory;
+  title?: string;
+  documentDate?: string;
+  visibleToEmployee?: boolean;
+  notes?: string;
+  fileName?: string;
+}
+
 function segment(value: string): string {
   return encodeURIComponent(value);
+}
+
+/** Zwraca względny lub pełny adres pobierania zawartości dokumentu. */
+export function documentContentUrl(documentId: string, baseUrl = ""): string {
+  return `${baseUrl}${API_PREFIX}/documents/${segment(documentId)}/content`;
 }
 
 function queryString(query: Record<string, unknown>): string {
@@ -74,7 +93,8 @@ function queryString(query: Record<string, unknown>): string {
 export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch }: ClientOptions = {}) {
   async function send<T>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !isFormData) headers["Content-Type"] = "application/json";
     const token = getToken ? await getToken() : null;
     if (token) headers.Authorization = `Bearer ${token}`;
     let response: Response;
@@ -82,7 +102,7 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
       response = await fetchImpl(`${baseUrl}${API_PREFIX}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
         credentials: getToken ? "omit" : "same-origin",
       });
     } catch {
@@ -170,6 +190,35 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
         request<LeaveBalance>("GET", `/people/${segment(employeeId)}/leave-balance${queryString({ year })}`),
       updateEntitlement: (employeeId: string, year: number, input: UpdateLeaveEntitlementInput) =>
         request<LeaveBalance>("PUT", `/people/${segment(employeeId)}/leave-entitlements/${year}`, input),
+    },
+    documents: {
+      list: (employeeId: string, query: { category?: DocumentCategory; limit?: number; cursor?: string } = {}) =>
+        requestPage<EmployeeDocument>(`/people/${segment(employeeId)}/documents${queryString(query)}`),
+      summary: (employeeId: string) =>
+        request<DocumentsSummary>("GET", `/people/${segment(employeeId)}/documents-summary`),
+      upload: (employeeId: string, file: File | Blob, fields: UploadDocumentClientFields) => {
+        const formData = new FormData();
+        const fileName =
+          fields.fileName || ("name" in file && typeof file.name === "string" && file.name ? file.name : "plik");
+        formData.append("file", file, fileName);
+        formData.append("category", fields.category);
+        if (fields.title !== undefined && fields.title !== "") formData.append("title", fields.title);
+        if (fields.documentDate !== undefined && fields.documentDate !== "") {
+          formData.append("documentDate", fields.documentDate);
+        }
+        if (fields.visibleToEmployee !== undefined) {
+          formData.append("visibleToEmployee", fields.visibleToEmployee ? "true" : "false");
+        }
+        if (fields.notes !== undefined && fields.notes !== "") formData.append("notes", fields.notes);
+        return request<EmployeeDocument>("POST", `/people/${segment(employeeId)}/documents`, formData);
+      },
+      update: (documentId: string, input: UpdateDocumentInput) =>
+        request<EmployeeDocument>("PATCH", `/documents/${segment(documentId)}`, input),
+      delete: async (documentId: string) => {
+        await send<null>("DELETE", `/documents/${segment(documentId)}`);
+      },
+      storageUsage: () => request<DocumentStorageUsage>("GET", "/documents/storage-usage"),
+      contentUrl: (documentId: string) => documentContentUrl(documentId, baseUrl),
     },
     session: {
       me: () => request<Me>("GET", "/me"),

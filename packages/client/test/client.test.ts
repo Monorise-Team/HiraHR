@@ -68,6 +68,45 @@ describe("klient API HiraHR", () => {
     expect(seen.init?.body).toBe(JSON.stringify({ decision: "APPROVE" }));
   });
 
+  it("obsługuje ścieżki akt osobowych i wysyła plik jako FormData bez nagłówka JSON", async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+    const client = createClient({
+      baseUrl: "https://hira.monorise.studio",
+      fetch: fakeFetch(200, { data: [], meta: { nextCursor: null }, error: null }, seen),
+    });
+    await client.documents.list("emp-1", { category: "B", limit: 20 });
+    expect(seen.url).toBe("https://hira.monorise.studio/api/v1/people/emp-1/documents?category=B&limit=20");
+    await client.documents.summary("emp-1");
+    expect(seen.url).toBe("https://hira.monorise.studio/api/v1/people/emp-1/documents-summary");
+    await client.documents.storageUsage();
+    expect(seen.url).toBe("https://hira.monorise.studio/api/v1/documents/storage-usage");
+    expect(client.documents.contentUrl("doc-1")).toBe("https://hira.monorise.studio/api/v1/documents/doc-1/content");
+
+    const file = new File(["%PDF-1.4"], "umowa.pdf", { type: "application/pdf" });
+    await client.documents.upload("emp-1", file, {
+      category: "B",
+      title: "Umowa o pracę",
+      documentDate: "2026-01-15",
+      visibleToEmployee: true,
+      notes: "Podpisana",
+    });
+    expect(seen.url).toBe("https://hira.monorise.studio/api/v1/people/emp-1/documents");
+    expect(seen.init?.method).toBe("POST");
+    expect((seen.init?.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+    expect(seen.init?.body).toBeInstanceOf(FormData);
+    const body = seen.init?.body as FormData;
+    expect(body.get("category")).toBe("B");
+    expect(body.get("title")).toBe("Umowa o pracę");
+    expect(body.get("documentDate")).toBe("2026-01-15");
+    expect(body.get("visibleToEmployee")).toBe("true");
+    expect(body.get("notes")).toBe("Podpisana");
+
+    await client.documents.update("doc-1", { title: "Aneks", visibleToEmployee: false });
+    expect(seen.url).toBe("https://hira.monorise.studio/api/v1/documents/doc-1");
+    expect(seen.init?.method).toBe("PATCH");
+    expect((seen.init?.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+  });
+
   it("wylogowanie wysyła POST /api/auth/sign-out z ciasteczkiem i bez śledzenia przekierowań", async () => {
     const seen: { url?: string; init?: RequestInit } = {};
     const client = createClient({

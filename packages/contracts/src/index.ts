@@ -15,6 +15,8 @@ export const ERROR_CODES = [
   "NOT_FOUND",
   "VALIDATION_FAILED",
   "CONFLICT",
+  "PAYLOAD_TOO_LARGE",
+  "STORAGE_QUOTA_EXCEEDED",
   "RATE_LIMITED",
   "INTERNAL_ERROR",
 ] as const;
@@ -133,6 +135,7 @@ export const Me = z.object({
 });
 export type Me = z.infer<typeof Me>;
 
+export * from "./documents.js";
 export * from "./leave.js";
 export * from "./people.js";
 export * from "./permissions.js";
