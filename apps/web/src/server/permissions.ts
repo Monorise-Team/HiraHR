@@ -47,6 +47,21 @@ export function getPermissionSnapshot(caller: Caller): Promise<PermissionSnapsho
   });
 }
 
+/**
+ * Pobiera migawkę uprawnień wskazanego konta z tej samej pamięci podręcznej (bez `authz_rev` z tokenu,
+ * np. przy ustalaniu adresatów e-maili o wnioskach urlopowych).
+ */
+export function getPermissionSnapshotForAccount(target: {
+  organizationId: string;
+  accountId: string;
+}): Promise<PermissionSnapshot> {
+  return permissionCache.get({
+    organizationId: target.organizationId,
+    accountId: target.accountId,
+    authzRevision: 0,
+  });
+}
+
 /** Czyści pamięć podręczną migawek uprawnień (np. w testach lub po zdarzeniu zmiany uprawnień). */
 export function invalidatePermissionCache(filter?: PermissionCacheFilter): void {
   permissionCache.invalidate(filter);

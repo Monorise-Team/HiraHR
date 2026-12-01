@@ -1,17 +1,8 @@
 import type { LeaveStatus, LeaveType } from "@hirahr/client";
 import type { BadgeTone } from "@monorise-team/ui";
-import { formatDate } from "./people-ui";
+import { LEAVE_TYPE_LABELS, formatDays, formatLeavePeriod, formatWorkingDays } from "@/lib/leave-format";
 
-/** Polskie nazwy rodzajów nieobecności (Kodeks pracy). */
-export const LEAVE_TYPE_LABELS: Record<LeaveType, string> = {
-  VACATION: "Urlop wypoczynkowy",
-  ON_DEMAND: "Urlop na żądanie",
-  OCCASIONAL: "Urlop okolicznościowy",
-  CHILDCARE: "Opieka nad dzieckiem",
-  SICK: "Zwolnienie lekarskie",
-  UNPAID: "Urlop bezpłatny",
-  OTHER: "Inna nieobecność",
-};
+export { LEAVE_TYPE_LABELS, formatDays, formatLeavePeriod, formatWorkingDays };
 
 /** Krótkie podpowiedzi przy wyborze rodzaju we wniosku. */
 export const LEAVE_TYPE_HINTS: Partial<Record<LeaveType, string>> = {
@@ -52,28 +43,6 @@ export const LEAVE_STATUS_TONES: Record<LeaveStatus, BadgeTone> = {
 /** Rodzaj nieobecności albo „Nieobecność”, gdy rodzaj jest ukryty (np. zwolnienie lekarskie). */
 export function absenceLabel(type: LeaveType | null): string {
   return type ? LEAVE_TYPE_LABELS[type] : "Nieobecność";
-}
-
-/** „1 dzień”, „5 dni” (po polsku tylko jeden dzień ma inną formę). */
-export function formatDays(value: number): string {
-  return Math.abs(value) === 1 ? `${value} dzień` : `${value} dni`;
-}
-
-/** „1 dzień pracy”, „5 dni pracy”. */
-export function formatWorkingDays(value: number): string {
-  return `${formatDays(value)} pracy`;
-}
-
-function dayAndMonth(value: string): string {
-  const date = new Date(`${value}T12:00:00Z`);
-  return new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", timeZone: "UTC" }).format(date);
-}
-
-/** Okres nieobecności, np. „4 sierpnia 2098”, „4 sierpnia – 8 sierpnia 2098” albo przez przełom roku. */
-export function formatLeavePeriod(startDate: string, endDate: string): string {
-  if (startDate === endDate) return formatDate(startDate);
-  if (startDate.slice(0, 4) === endDate.slice(0, 4)) return `${dayAndMonth(startDate)} – ${formatDate(endDate)}`;
-  return `${formatDate(startDate)} – ${formatDate(endDate)}`;
 }
 
 /** Wymiar urlopu z podstawy (20/26) i etatu, np. „3/4”, zaokrąglony w górę (art. 154 § 2 KP). */
