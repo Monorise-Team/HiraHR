@@ -8,6 +8,7 @@ import { formatApiError } from "../api-errors";
 import { VIEW_HASHES } from "../app-views";
 import { formatAddress, formatDate, PERSON_STATUS_LABELS } from "../people-ui";
 import { ContractsSection } from "./ContractsSection";
+import { DocumentsSection } from "./DocumentsSection";
 import { LeaveSection } from "./LeaveSection";
 import { SensitiveSection } from "./SensitiveSection";
 
@@ -88,6 +89,7 @@ export function PersonView({
       <ProfileSection client={client} card={card} onChange={setCard} />
       <ContractsSection client={client} card={card} onChanged={load} />
       <LeaveSection client={client} card={card} isOwnProfile={isOwnProfile} />
+      <DocumentsSection client={client} card={card} isOwnProfile={isOwnProfile} />
       {card.access.canReadSensitive ? <SensitiveSection client={client} card={card} onChange={setCard} /> : null}
     </div>
   );

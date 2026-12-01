@@ -39,6 +39,15 @@ Migracja włącza rozszerzenie `btree_gist` (EXCLUDE łączy równość z nakła
 | `leave_entitlements` | `SELECT, INSERT, UPDATE` | Saldo na rok (klucz: firma, pracownik, rok): podstawa 20/26, wymiar, urlop zaległy, uwagi. CHECK: rok 2000–2100, podstawa 20 albo 26, dni 0–100.                                                                                                                                                      |
 | `leave_requests`     | `SELECT, INSERT, UPDATE` | Wnioski i wpisy nieobecności z liczbą dni pracy policzoną przy złożeniu. CHECK: koniec po początku, 1–366 dni pracy, urlop wypoczynkowy i na żądanie w jednym roku, decyzja ma autora i czas. `leave_requests_no_overlap`: aktywne (oczekujące i zaakceptowane) wpisy jednej osoby się nie nakładają. |
 
+## Tabele etapu 3: akta osobowe (`20261201090000_documents`)
+
+Obie tabele mają `ENABLE` + `FORCE ROW LEVEL SECURITY` z polityką `organization_isolation`. Pliki są szyfrowane w aplikacji (AES-256-GCM, format `HRB1`) i przechowywane w magazynie zgodnym z S3; baza trzyma wyłącznie metadane i dziennik zdarzeń.
+
+| Tabela                | Prawa `hira_hr_app`              | Przeznaczenie                                                                                                                                                                                                                               |
+| --------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `employee_documents`  | `SELECT, INSERT, UPDATE, DELETE` | Metadane dokumentów w częściach `A`–`E` i `OTHER`: tytuł, oczyszczona nazwa pliku, wykryty typ MIME, rozmiar (CHECK 1 B–100 MB), SHA-256, unikalny `storage_key`, `encryption_key_id`, data dokumentu, `visible_to_employee`, uwagi, autor. |
+| `document_access_log` | `SELECT, INSERT`                 | Dziennik operacji na aktach (`UPLOAD`, `DOWNLOAD`, `UPDATE`, `DELETE`), tylko do dopisywania; polityka RLS wymaga `actor_account_id = current_account_id()`.                                                                                |
+
 ## Funkcje pomocnicze RLS i `withUser`
 
 Migracja początkowa definiuje dwie stabilne funkcje SQL odczytujące zmienne lokalne transakcji:
@@ -64,6 +73,6 @@ Po stronie TypeScript ustawia je wyłącznie `withUser(db, actor, fn)` w `packag
 
 ## Testy bazy
 
-- `packages/db/test/rls.test.ts`: sprawdza uprawnienia roli `hira_hr_app`, zachowanie `withUser` i funkcji RLS na tabeli tymczasowej z `ENABLE` + `FORCE ROW LEVEL SECURITY`, tabele techniczne, odmowę dostępu do `public._prisma_migrations` oraz RLS, CHECK i dziennik tylko do dopisywania w tabelach kartoteki.
+- `packages/db/test/rls.test.ts`: sprawdza uprawnienia roli `hira_hr_app`, zachowanie `withUser` i funkcji RLS na tabeli tymczasowej z `ENABLE` + `FORCE ROW LEVEL SECURITY`, tabele techniczne, odmowę dostępu do `public._prisma_migrations` oraz RLS, CHECK i ograniczenia w tabelach kartoteki, urlopów i akt osobowych (w tym brak `UPDATE`/`DELETE` i wymóg aktora w `document_access_log`).
 - `apps/web/test/tenant-isolation.test.ts`: sprawdza separację między firmami przez `checkTenantIsolation` z `@monorise-team/testing`.
 - Oba pliki wymagają działającego PostgreSQL (`pnpm db:up && pnpm db:migrate`).

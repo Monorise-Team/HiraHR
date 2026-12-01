@@ -362,6 +362,53 @@ export type EnumLeaveStatusWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumLeaveStatusFilter<$PrismaModel>
 }
 
+export type EnumDocumentCategoryFilter<$PrismaModel = never> = {
+  equals?: $Enums.DocumentCategory | Prisma.EnumDocumentCategoryFieldRefInput<$PrismaModel>
+  in?: $Enums.DocumentCategory[] | Prisma.ListEnumDocumentCategoryFieldRefInput<$PrismaModel>
+  notIn?: $Enums.DocumentCategory[] | Prisma.ListEnumDocumentCategoryFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumDocumentCategoryFilter<$PrismaModel> | $Enums.DocumentCategory
+}
+
+export type BoolFilter<$PrismaModel = never> = {
+  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
+}
+
+export type EnumDocumentCategoryWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.DocumentCategory | Prisma.EnumDocumentCategoryFieldRefInput<$PrismaModel>
+  in?: $Enums.DocumentCategory[] | Prisma.ListEnumDocumentCategoryFieldRefInput<$PrismaModel>
+  notIn?: $Enums.DocumentCategory[] | Prisma.ListEnumDocumentCategoryFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumDocumentCategoryWithAggregatesFilter<$PrismaModel> | $Enums.DocumentCategory
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumDocumentCategoryFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumDocumentCategoryFilter<$PrismaModel>
+}
+
+export type BoolWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedBoolFilter<$PrismaModel>
+  _max?: Prisma.NestedBoolFilter<$PrismaModel>
+}
+
+export type EnumDocumentLogActionFilter<$PrismaModel = never> = {
+  equals?: $Enums.DocumentLogAction | Prisma.EnumDocumentLogActionFieldRefInput<$PrismaModel>
+  in?: $Enums.DocumentLogAction[] | Prisma.ListEnumDocumentLogActionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.DocumentLogAction[] | Prisma.ListEnumDocumentLogActionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumDocumentLogActionFilter<$PrismaModel> | $Enums.DocumentLogAction
+}
+
+export type EnumDocumentLogActionWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.DocumentLogAction | Prisma.EnumDocumentLogActionFieldRefInput<$PrismaModel>
+  in?: $Enums.DocumentLogAction[] | Prisma.ListEnumDocumentLogActionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.DocumentLogAction[] | Prisma.ListEnumDocumentLogActionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumDocumentLogActionWithAggregatesFilter<$PrismaModel> | $Enums.DocumentLogAction
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumDocumentLogActionFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumDocumentLogActionFilter<$PrismaModel>
+}
+
 export type NestedStringFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
@@ -690,6 +737,53 @@ export type NestedEnumLeaveStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumLeaveStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumLeaveStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumDocumentCategoryFilter<$PrismaModel = never> = {
+  equals?: $Enums.DocumentCategory | Prisma.EnumDocumentCategoryFieldRefInput<$PrismaModel>
+  in?: $Enums.DocumentCategory[] | Prisma.ListEnumDocumentCategoryFieldRefInput<$PrismaModel>
+  notIn?: $Enums.DocumentCategory[] | Prisma.ListEnumDocumentCategoryFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumDocumentCategoryFilter<$PrismaModel> | $Enums.DocumentCategory
+}
+
+export type NestedBoolFilter<$PrismaModel = never> = {
+  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
+}
+
+export type NestedEnumDocumentCategoryWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.DocumentCategory | Prisma.EnumDocumentCategoryFieldRefInput<$PrismaModel>
+  in?: $Enums.DocumentCategory[] | Prisma.ListEnumDocumentCategoryFieldRefInput<$PrismaModel>
+  notIn?: $Enums.DocumentCategory[] | Prisma.ListEnumDocumentCategoryFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumDocumentCategoryWithAggregatesFilter<$PrismaModel> | $Enums.DocumentCategory
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumDocumentCategoryFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumDocumentCategoryFilter<$PrismaModel>
+}
+
+export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedBoolFilter<$PrismaModel>
+  _max?: Prisma.NestedBoolFilter<$PrismaModel>
+}
+
+export type NestedEnumDocumentLogActionFilter<$PrismaModel = never> = {
+  equals?: $Enums.DocumentLogAction | Prisma.EnumDocumentLogActionFieldRefInput<$PrismaModel>
+  in?: $Enums.DocumentLogAction[] | Prisma.ListEnumDocumentLogActionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.DocumentLogAction[] | Prisma.ListEnumDocumentLogActionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumDocumentLogActionFilter<$PrismaModel> | $Enums.DocumentLogAction
+}
+
+export type NestedEnumDocumentLogActionWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.DocumentLogAction | Prisma.EnumDocumentLogActionFieldRefInput<$PrismaModel>
+  in?: $Enums.DocumentLogAction[] | Prisma.ListEnumDocumentLogActionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.DocumentLogAction[] | Prisma.ListEnumDocumentLogActionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumDocumentLogActionWithAggregatesFilter<$PrismaModel> | $Enums.DocumentLogAction
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumDocumentLogActionFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumDocumentLogActionFilter<$PrismaModel>
 }
 
 

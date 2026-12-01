@@ -50,3 +50,25 @@ export const LeaveStatus = {
 } as const
 
 export type LeaveStatus = (typeof LeaveStatus)[keyof typeof LeaveStatus]
+
+
+export const DocumentCategory = {
+  A: 'A',
+  B: 'B',
+  C: 'C',
+  D: 'D',
+  E: 'E',
+  OTHER: 'OTHER'
+} as const
+
+export type DocumentCategory = (typeof DocumentCategory)[keyof typeof DocumentCategory]
+
+
+export const DocumentLogAction = {
+  UPLOAD: 'UPLOAD',
+  DOWNLOAD: 'DOWNLOAD',
+  UPDATE: 'UPDATE',
+  DELETE: 'DELETE'
+} as const
+
+export type DocumentLogAction = (typeof DocumentLogAction)[keyof typeof DocumentLogAction]

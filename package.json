@@ -24,6 +24,7 @@
     "setup:env": "node scripts/setup-env.mjs",
     "permissions:register": "pnpm --filter @hirahr/web permissions:register",
     "db:up": "docker compose up -d database",
+    "storage:up": "docker compose up -d file-storage && node scripts/storage-setup.mjs",
     "db:migrate": "pnpm --filter @hirahr/db migrate:deploy && pnpm --filter @hirahr/db migrate:deploy:test",
     "shared:update": "node scripts/shared.mjs update",
     "prepare": "husky"

@@ -1,5 +1,7 @@
 # Lokalna baza do pracy nad HiraHR:
-# - PostgreSQL (pnpm db:up, potem pnpm db:migrate) na porcie 5437, żeby nie zderzyć się z Core (5433), AvenMail (5434), TimoTime (5435) i KivoTasks (5436).
+# - PostgreSQL (pnpm db:up, potem pnpm db:migrate) na porcie 5437, żeby nie zderzyć się z Core (5433), AvenMail (5434), TimoTime (5435) i KivoTasks (5436),
+# - magazyn plików MinIO zgodny z S3 na akta osobowe (pnpm storage:up) na portach 9038 (API) i 9039 (konsola);
+#   KivoTasks używa 9036 i 9037. Obraz Chainguard przypięty skrótem, bo MinIO przestał publikować obrazy.
 # Kontener i wolumen mają przedrostek hira-hr (małe litery, wyrazy z myślnikiem).
 name: hira-hr
 
@@ -15,5 +17,19 @@ services:
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - hira-hr-postgres:/var/lib/postgresql/data
 
+  file-storage:
+    container_name: hira-hr-file-storage
+    image: cgr.dev/chainguard/minio:latest@sha256:b288eaa709ba2f799a39e9a8ceda71a08fabf90109b12c90badba9afff29485c
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: hira_hr_storage
+      MINIO_ROOT_PASSWORD: hira_hr_storage_local
+    ports:
+      - "127.0.0.1:9038:9000"
+      - "127.0.0.1:9039:9001"
+    volumes:
+      - hira-hr-file-storage:/data
+
 volumes:
   hira-hr-postgres:
+  hira-hr-file-storage:

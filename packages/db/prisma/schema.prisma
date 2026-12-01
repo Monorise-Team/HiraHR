@@ -227,3 +227,74 @@ model LeaveRequest {
   @@map("leave_requests")
   @@schema("public")
 }
+
+// ── Etap 3: akta osobowe i dokumenty (ADR-0104) ─────────────────────────────────────────────────
+
+/// Część akt osobowych (A–E, rozporządzenie o dokumentacji pracowniczej) albo dokumenty dodatkowe (OTHER).
+enum DocumentCategory {
+  A
+  B
+  C
+  D
+  E
+  OTHER
+
+  @@schema("public")
+}
+
+enum DocumentLogAction {
+  UPLOAD
+  DOWNLOAD
+  UPDATE
+  DELETE
+
+  @@schema("public")
+}
+
+/// Dokument w aktach osobowych pracownika Core albo dokument dodatkowy. Plik leży zaszyfrowany
+/// (AES-256-GCM w aplikacji) w magazynie zgodnym z S3 pod `storage_key`; w bazie tylko metadane.
+model EmployeeDocument {
+  id                  String           @id @db.Uuid
+  organizationId      String           @map("organization_id") @db.Uuid
+  employeeId          String           @map("employee_id") @db.Uuid
+  category            DocumentCategory
+  title               String
+  fileName            String           @map("file_name")
+  contentType         String           @map("content_type")
+  /// Rozmiar pliku przed szyfrowaniem (liczy się do limitu miejsca firmy).
+  sizeBytes           Int              @map("size_bytes")
+  /// SHA-256 pliku przed szyfrowaniem (hex), do ETag i kontroli spójności.
+  sha256              String
+  storageKey          String           @map("storage_key")
+  encryptionKeyId     String           @map("encryption_key_id")
+  documentDate        DateTime?        @map("document_date") @db.Date
+  visibleToEmployee   Boolean          @default(false) @map("visible_to_employee")
+  notes               String?
+  uploadedByAccountId String           @map("uploaded_by_account_id") @db.Uuid
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, id])
+  @@unique([storageKey])
+  @@index([organizationId, employeeId, createdAt, id])
+  @@map("employee_documents")
+  @@schema("public")
+}
+
+/// Dziennik akt osobowych: kto i kiedy dodał, pobrał, zmienił albo usunął dokument. Tylko dopisywanie,
+/// zawsze w imieniu zalogowanej osoby; tytuł i część zapisane na chwilę zdarzenia (dokument mógł zniknąć).
+model DocumentAccessLog {
+  id             String            @id @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  actorAccountId String            @map("actor_account_id") @db.Uuid
+  employeeId     String            @map("employee_id") @db.Uuid
+  documentId     String            @map("document_id") @db.Uuid
+  documentTitle  String            @map("document_title")
+  category       DocumentCategory
+  action         DocumentLogAction
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([organizationId, employeeId, createdAt, id], map: "document_access_log_org_employee_created_idx")
+  @@map("document_access_log")
+  @@schema("public")
+}

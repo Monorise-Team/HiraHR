@@ -40,6 +40,13 @@ ensure("apps/web/.env.local", "# Tylko lokalnie. Nigdy nie commituj tego pliku."
   HIRAHR_OAUTH_CLIENT_SECRET: coreSecret,
   // Klucz szyfrujący dane wrażliwe (PESEL, rachunek, wynagrodzenie) tylko do pracy lokalnej, ADR-0104
   HIRAHR_FIELD_ENCRYPTION_KEYS: `local1:${randomBytes(32).toString("base64")}`,
+  // Lokalny magazyn plików MinIO na akta osobowe (pnpm storage:up), etap 3
+  HIRAHR_S3_ENDPOINT: "http://127.0.0.1:9038",
+  HIRAHR_S3_REGION: "eu-central-1",
+  HIRAHR_S3_BUCKET: "hira-hr-documents",
+  HIRAHR_S3_FORCE_PATH_STYLE: "true",
+  HIRAHR_S3_ACCESS_KEY_ID: "hira_hr_storage",
+  HIRAHR_S3_SECRET_ACCESS_KEY: "hira_hr_storage_local",
 });
 ensure("packages/db/.env", "# Tylko lokalnie: właściciel tabel, do migracji.", {
   DATABASE_URL: "postgresql://hira_hr_owner:hira_hr_owner@localhost:5437/hira_hr",
