@@ -59,7 +59,9 @@ export const ModelName = {
   EmploymentContract: 'EmploymentContract',
   SensitiveAccessLog: 'SensitiveAccessLog',
   LeaveEntitlement: 'LeaveEntitlement',
-  LeaveRequest: 'LeaveRequest'
+  LeaveRequest: 'LeaveRequest',
+  EmployeeDocument: 'EmployeeDocument',
+  DocumentAccessLog: 'DocumentAccessLog'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -210,6 +212,44 @@ export const LeaveRequestScalarFieldEnum = {
 } as const
 
 export type LeaveRequestScalarFieldEnum = (typeof LeaveRequestScalarFieldEnum)[keyof typeof LeaveRequestScalarFieldEnum]
+
+
+export const EmployeeDocumentScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  category: 'category',
+  title: 'title',
+  fileName: 'fileName',
+  contentType: 'contentType',
+  sizeBytes: 'sizeBytes',
+  sha256: 'sha256',
+  storageKey: 'storageKey',
+  encryptionKeyId: 'encryptionKeyId',
+  documentDate: 'documentDate',
+  visibleToEmployee: 'visibleToEmployee',
+  notes: 'notes',
+  uploadedByAccountId: 'uploadedByAccountId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EmployeeDocumentScalarFieldEnum = (typeof EmployeeDocumentScalarFieldEnum)[keyof typeof EmployeeDocumentScalarFieldEnum]
+
+
+export const DocumentAccessLogScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  actorAccountId: 'actorAccountId',
+  employeeId: 'employeeId',
+  documentId: 'documentId',
+  documentTitle: 'documentTitle',
+  category: 'category',
+  action: 'action',
+  createdAt: 'createdAt'
+} as const
+
+export type DocumentAccessLogScalarFieldEnum = (typeof DocumentAccessLogScalarFieldEnum)[keyof typeof DocumentAccessLogScalarFieldEnum]
 
 
 export const SortOrder = {

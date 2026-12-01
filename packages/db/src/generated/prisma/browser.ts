@@ -63,3 +63,15 @@ export type LeaveEntitlement = Prisma.LeaveEntitlementModel
  * Aktywne (oczekujące i zaakceptowane) nieobecności jednej osoby nie mogą się nakładać (EXCLUDE w migracji).
  */
 export type LeaveRequest = Prisma.LeaveRequestModel
+/**
+ * Model EmployeeDocument
+ * Dokument w aktach osobowych pracownika Core albo dokument dodatkowy. Plik leży zaszyfrowany
+ * (AES-256-GCM w aplikacji) w magazynie zgodnym z S3 pod `storage_key`; w bazie tylko metadane.
+ */
+export type EmployeeDocument = Prisma.EmployeeDocumentModel
+/**
+ * Model DocumentAccessLog
+ * Dziennik akt osobowych: kto i kiedy dodał, pobrał, zmienił albo usunął dokument. Tylko dopisywanie,
+ * zawsze w imieniu zalogowanej osoby; tytuł i część zapisane na chwilę zdarzenia (dokument mógł zniknąć).
+ */
+export type DocumentAccessLog = Prisma.DocumentAccessLogModel

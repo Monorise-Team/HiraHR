@@ -34,6 +34,10 @@ jobs:
       HUSKY: 0
       HIRAHR_TEST_DATABASE_URL: postgresql://hira_hr_owner:hira_hr_owner@localhost:5437/hira_hr
       HIRAHR_TEST_APP_DATABASE_URL: postgresql://hira_hr_app:hira_hr_app@localhost:5437/hira_hr
+      HIRAHR_TEST_S3_ENDPOINT: http://127.0.0.1:9038
+      HIRAHR_TEST_S3_BUCKET: hira-hr-documents-test
+      HIRAHR_TEST_S3_ACCESS_KEY_ID: hira_hr_storage
+      HIRAHR_TEST_S3_SECRET_ACCESS_KEY: hira_hr_storage_local
       GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v5
@@ -44,6 +48,21 @@ jobs:
           cache: pnpm
       - name: Database roles
         run: psql "postgresql://postgres:postgres@localhost:5437/postgres" -v ON_ERROR_STOP=1 -f docker/postgres-init.sql
+      - name: File storage (MinIO)
+        run: |
+          docker run -d --name hira-hr-file-storage -p 9038:9000 \
+            -e MINIO_ROOT_USER=hira_hr_storage \
+            -e MINIO_ROOT_PASSWORD=hira_hr_storage_local \
+            cgr.dev/chainguard/minio:latest@sha256:b288eaa709ba2f799a39e9a8ceda71a08fabf90109b12c90badba9afff29485c \
+            server /data
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:9038/minio/health/ready > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs hira-hr-file-storage
+          exit 1
       - run: pnpm install --frozen-lockfile
       - name: Migrations
         run: pnpm --filter @hirahr/db exec prisma migrate deploy
