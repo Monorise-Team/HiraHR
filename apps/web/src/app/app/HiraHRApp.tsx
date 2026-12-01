@@ -208,6 +208,7 @@ function HiraHRContent() {
         employeeId={route.employeeId}
         units={units}
         isOwnProfile={route.employeeId === me.employee.id}
+        canReadDocuments={capabilities.readDocuments || capabilities.manageDocuments}
       />
     );
   } else if (activeView === "people" && capabilities.readEmployees) {
@@ -227,7 +228,14 @@ function HiraHRContent() {
     );
   } else {
     content = (
-      <PersonView key={`me-${refreshKey}`} client={client} employeeId={me.employee.id} units={units} isOwnProfile />
+      <PersonView
+        key={`me-${refreshKey}`}
+        client={client}
+        employeeId={me.employee.id}
+        units={units}
+        isOwnProfile
+        canReadDocuments={capabilities.readDocuments || capabilities.manageDocuments}
+      />
     );
   }
 
