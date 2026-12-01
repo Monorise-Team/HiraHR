@@ -16,6 +16,7 @@ import {
   HeadBucketCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
+  PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import {
@@ -416,24 +417,26 @@ describe("akta osobowe: uprawnienia, szyfrowanie, dziennik i cykl życia dokumen
     });
     expect(annaUpload.status).toBe(403);
 
-    // Pobranie dokumentu przez Annę zwraca oryginalne bajty i bezpieczne nagłówki, a If-None-Match zwraca 304 bez wpisu
+    // Pobranie przez Annę: oryginalne bajty, PDF otwierany w karcie bez `sandbox` (wtyczka PDF w Chromium),
+    // `no-store` i bez skrótu w nagłówkach; każde otwarcie (także z If-None-Match) jest w dzienniku
     const download = await callContent(docB.id, { token: await tokenFor(anna) });
     expect(download.status).toBe(200);
     expect(download.headers.get("content-type")).toBe("application/pdf");
     expect(download.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(download.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
-    expect(download.headers.get("cache-control")).toBe("private, no-cache");
+    expect(download.headers.get("content-security-policy")).toContain("default-src 'none'");
+    expect(download.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(download.headers.get("content-security-policy")).not.toContain("sandbox");
+    expect(download.headers.get("cache-control")).toBe("no-store");
+    expect(download.headers.get("etag")).toBeNull();
     expect(download.headers.get("content-disposition")).toContain("inline;");
-    const etag = download.headers.get("etag");
-    expect(etag).toMatch(/^"[0-9a-f]{64}"$/);
     const downloadedBytes = Buffer.from(await download.arrayBuffer());
     expect(downloadedBytes.equals(SAMPLE_PDF)).toBe(true);
 
-    const notModified = await callContent(docB.id, {
+    const again = await callContent(docB.id, {
       token: await tokenFor(anna),
-      headers: { "if-none-match": etag! },
+      headers: { "if-none-match": "*" },
     });
-    expect(notModified.status).toBe(304);
+    expect(again.status).toBe(200);
 
     // Kasia aktualizuje metadane dokumentu B, a następnie go usuwa (obiekt znika z MinIO)
     const updated = await callJson(
@@ -458,7 +461,7 @@ describe("akta osobowe: uprawnienia, szyfrowanie, dziennik i cykl życia dokumen
     expect(deleted.status).toBe(204);
     expect(await objectExistsInS3(storageKeyB)).toBe(false);
 
-    // Dziennik akt zawiera wpisy UPLOAD (Ewa), DOWNLOAD (Anna, bez duplikatu dla 304), UPDATE (Kasia) i DELETE (Kasia)
+    // Dziennik akt zawiera wpisy UPLOAD (Ewa), dwa DOWNLOAD (Anna), UPDATE (Kasia) i DELETE (Kasia)
     const logs = await withUser(getDb(), { organizationId: acme.id, accountId: ewa.accountId }, (tx) =>
       tx.documentAccessLog.findMany({
         where: { documentId: docB.id },
@@ -468,6 +471,7 @@ describe("akta osobowe: uprawnienia, szyfrowanie, dziennik i cykl życia dokumen
     );
     expect(logs).toEqual([
       { action: "UPLOAD", actorAccountId: ewa.accountId, documentTitle: "Umowa o pracę", category: "B" },
+      { action: "DOWNLOAD", actorAccountId: anna.accountId, documentTitle: "Umowa o pracę", category: "B" },
       { action: "DOWNLOAD", actorAccountId: anna.accountId, documentTitle: "Umowa o pracę", category: "B" },
       { action: "UPDATE", actorAccountId: kasia.accountId, documentTitle: "Umowa o pracę (aneks)", category: "B" },
       { action: "DELETE", actorAccountId: kasia.accountId, documentTitle: "Umowa o pracę (aneks)", category: "B" },
@@ -563,5 +567,133 @@ describe("akta osobowe: uprawnienia, szyfrowanie, dziennik i cykl życia dokumen
       counts: { A: 0, B: 0, C: 0, D: 0, E: 0, OTHER: 0 },
       access: { canManage: true, canUpload: true },
     });
+  });
+  it("rola tylko do odczytu widzi i pobiera wszystkie dokumenty w zasięgu, ale nie dodaje; zakres liczony dla osoby", async () => {
+    const keys = HIRAHR_PERMISSIONS.keys;
+    const readerRole = acme.addRole({
+      name: "Podgląd akt",
+      product: "hirahr",
+      permissions: [keys["documents.read"]],
+    }).id;
+    const marta = acme.addEmployee({
+      firstName: "Marta",
+      lastName: "Czytelna",
+      products: ["hirahr"],
+      unitIds: [finanseId],
+    });
+    acme.assignRole({ accountId: marta.accountId, roleId: readerRole, scope: { type: "UNIT", unitId: magazynId } });
+
+    const hidden = await callUpload(anna.employeeId, {
+      token: await tokenFor(ewa),
+      file: { bytes: SAMPLE_PDF, name: "upomnienie.pdf", type: "application/pdf" },
+      category: "D",
+      title: "Upomnienie",
+    });
+    expect(hidden.status).toBe(201);
+    expect(hidden.body.data.visibleToEmployee).toBe(false);
+
+    const list = await callJson(
+      documentsRoute.GET,
+      `/people/${anna.employeeId}/documents`,
+      { token: await tokenFor(marta) },
+      { employeeId: anna.employeeId },
+    );
+    expect(list.status).toBe(200);
+    expect(list.body.data.map((item: { title: string }) => item.title)).toEqual(["Upomnienie"]);
+    expect((await callContent(hidden.body.data.id, { token: await tokenFor(marta) })).status).toBe(200);
+    const upload = await callUpload(anna.employeeId, {
+      token: await tokenFor(marta),
+      file: { bytes: SAMPLE_PDF, name: "x.pdf", type: "application/pdf" },
+      category: "B",
+      title: "Próba",
+    });
+    expect(upload.status).toBe(403);
+
+    // Na własnym profilu Marty (Finanse, poza jej zakresem akt) serwer mówi canRead = false
+    const own = await callJson(
+      documentsSummaryRoute.GET,
+      `/people/${marta.employeeId}/documents-summary`,
+      { token: await tokenFor(marta) },
+      { employeeId: marta.employeeId },
+    );
+    expect(own.body.data.access).toEqual({ canRead: false, canManage: false, canUpload: false });
+    const annaSummary = await callJson(
+      documentsSummaryRoute.GET,
+      `/people/${anna.employeeId}/documents-summary`,
+      { token: await tokenFor(anna) },
+      { employeeId: anna.employeeId },
+    );
+    expect(annaSummary.body.data.access.canRead).toBe(false);
+    expect(annaSummary.body.data.counts.D).toBe(0);
+  });
+
+  it("przy dwóch równoczesnych dodaniach ponad limit miejsca jedno przechodzi, drugie dostaje 409 i nie zostawia pliku", async () => {
+    process.env.HIRAHR_STORAGE_QUOTA_BYTES = String(Math.floor(SAMPLE_PDF.length * 1.5));
+    const token = await tokenFor(ewa);
+    const results = await Promise.all(
+      ["a.pdf", "b.pdf"].map((name) =>
+        callUpload(anna.employeeId, {
+          token,
+          file: { bytes: SAMPLE_PDF, name, type: "application/pdf" },
+          category: "B",
+          title: name,
+        }),
+      ),
+    );
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    const listed = await testS3.send(
+      new ListObjectsV2Command({ Bucket: TEST_S3_BUCKET, Prefix: `documents/${acme.id}/` }),
+    );
+    expect(listed.Contents ?? []).toHaveLength(1);
+  });
+
+  it("plik podmieniony w magazynie (szyfrogram innej osoby) daje 500 bez wpisu w dzienniku, a inna firma dostaje 404", async () => {
+    const token = await tokenFor(ewa);
+    const annaDoc = await callUpload(anna.employeeId, {
+      token,
+      file: { bytes: SAMPLE_PDF, name: "anna.pdf", type: "application/pdf" },
+      category: "B",
+      title: "Dokument Anny",
+    });
+    const piotrDoc = await callUpload(piotr.employeeId, {
+      token,
+      file: { bytes: SAMPLE_PDF, name: "piotr.pdf", type: "application/pdf" },
+      category: "B",
+      title: "Dokument Piotra",
+    });
+    expect([annaDoc.status, piotrDoc.status]).toEqual([201, 201]);
+    const annaKey = buildDocumentStorageKey({
+      organizationId: acme.id,
+      employeeId: anna.employeeId,
+      documentId: annaDoc.body.data.id,
+    });
+    const piotrKey = buildDocumentStorageKey({
+      organizationId: acme.id,
+      employeeId: piotr.employeeId,
+      documentId: piotrDoc.body.data.id,
+    });
+    // Szyfrogram jest związany z osobą i dokumentem (AAD), więc cudzy plik pod kluczem Anny się nie odszyfruje
+    await testS3.send(
+      new PutObjectCommand({ Bucket: TEST_S3_BUCKET, Key: annaKey, Body: await readRawObjectFromS3(piotrKey) }),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const tampered = await callContent(annaDoc.body.data.id, { token });
+    expect(tampered.status).toBe(500);
+    const downloads = await withUser(getDb(), { organizationId: acme.id, accountId: ewa.accountId }, (tx) =>
+      tx.documentAccessLog.count({ where: { documentId: annaDoc.body.data.id, action: "DOWNLOAD" } }),
+    );
+    expect(downloads).toBe(0);
+
+    const globex = fakeCore.organization({ name: "Globex", domain: "globex.test" });
+    globex.grantEntitlement("hirahr");
+    const globexRole = globex.addRole({
+      name: "Kadry",
+      product: "hirahr",
+      permissions: Object.values(HIRAHR_PERMISSIONS.keys),
+    }).id;
+    const celina = globex.addEmployee({ firstName: "Celina", lastName: "Obca", products: ["hirahr"] });
+    globex.assignRole({ accountId: celina.accountId, roleId: globexRole, scope: { type: "ORGANIZATION" } });
+    const foreignToken = await globex.signUserToken(celina.accountId, { audience: API });
+    expect((await callContent(piotrDoc.body.data.id, { token: foreignToken })).status).toBe(404);
   });
 });

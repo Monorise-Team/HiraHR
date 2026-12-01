@@ -4059,6 +4059,9 @@
       "DocumentsSummaryAccess": {
         "type": "object",
         "properties": {
+          "canRead": {
+            "type": "boolean"
+          },
           "canManage": {
             "type": "boolean"
           },
@@ -4067,6 +4070,7 @@
           }
         },
         "required": [
+          "canRead",
           "canManage",
           "canUpload"
         ]

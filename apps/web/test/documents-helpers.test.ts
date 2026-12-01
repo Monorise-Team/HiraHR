@@ -15,13 +15,14 @@ import {
   computeSha256Hex,
   computeStorageUsage,
   detectDocumentContentType,
+  documentContentHeaders,
   formatMaxFileLimitMessage,
   isInlineDocumentContentType,
   matchesIfNoneMatch,
   sanitizeDocumentFileName,
   titleFromFileName,
 } from "@/server/document-helpers";
-import { computeRetention } from "@/server/documents-service";
+import { computeRetention, documentRecordId } from "@/server/documents-service";
 import { decryptBytesWith, encryptBytesWith, generateKeyEntry, parseKeyring } from "@/server/field-encryption";
 import { resolveS3RuntimeConfig } from "@/server/file-storage";
 
@@ -128,7 +129,11 @@ describe("rozpoznawanie typu pliku, nazwy i nagłówki HTTP", () => {
     expect(sanitizeDocumentFileName("C:\\Users\\Anna\\zaświadczenie\u202E.pdf")).toBe("zaświadczenie.pdf");
     expect(sanitizeDocumentFileName("...ukryty.pdf")).toBe("ukryty.pdf");
     expect(sanitizeDocumentFileName("   \u0000\u200B...   ")).toBe("plik");
-    expect(sanitizeDocumentFileName(`${"a".repeat(300)}.pdf`).length).toBe(255);
+    const longName = sanitizeDocumentFileName(`${"a".repeat(300)}.pdf`);
+    expect(longName.length).toBe(255);
+    // Przycięcie zachowuje rozszerzenie (typ pliku i nazwa przy pobieraniu)
+    expect(longName.endsWith(".pdf")).toBe(true);
+    expect(sanitizeDocumentFileName(`${"ż".repeat(300)}.docx`).endsWith(".docx")).toBe(true);
 
     expect(titleFromFileName("Umowa o pracę 2026.pdf")).toBe("Umowa o pracę 2026");
     expect(titleFromFileName("bez_rozszerzenia")).toBe("bez_rozszerzenia");
@@ -153,6 +158,16 @@ describe("rozpoznawanie typu pliku, nazwy i nagłówki HTTP", () => {
     expect(isInlineDocumentContentType("image/webp")).toBe(true);
     expect(isInlineDocumentContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe(
       false,
+    );
+
+    // PDF w karcie bez `sandbox` (wtyczka PDF w Chromium), obrazy i reszta z `sandbox`; zawsze no-store
+    const pdfHeaders = documentContentHeaders("application/pdf", true);
+    expect(pdfHeaders["Content-Security-Policy"]).not.toContain("sandbox");
+    expect(pdfHeaders["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
+    expect(pdfHeaders["Cache-Control"]).toBe("no-store");
+    expect(documentContentHeaders("image/png", true)["Content-Security-Policy"]).toContain("sandbox");
+    expect(documentContentHeaders("application/zip", false)["Content-Security-Policy"]).toBe(
+      "default-src 'none'; sandbox; frame-ancestors 'none'",
     );
 
     const key = buildDocumentStorageKey({ organizationId: "org-1", employeeId: "emp-1", documentId: "doc-1" });
@@ -198,6 +213,19 @@ describe("rozpoznawanie typu pliku, nazwy i nagłówki HTTP", () => {
         nodeEnv: "production",
       }).ok,
     ).toBe(false);
+    const production = {
+      region: "eu-central-1",
+      bucket: "hira-hr-documents",
+      bucketExplicitlySet: true,
+      forcePathStyle: false,
+      accessKeyId: "key",
+      secretAccessKey: "secret",
+      nodeEnv: "production",
+    };
+    // Klucz S3 i akta nie mogą iść otwartym tekstem w produkcji
+    expect(resolveS3RuntimeConfig({ ...production, endpoint: "http://storage.example" }).ok).toBe(false);
+    expect(resolveS3RuntimeConfig({ ...production, endpoint: "https://storage.example" }).ok).toBe(true);
+    expect(resolveS3RuntimeConfig({ ...production, endpoint: "" }).ok).toBe(true);
   });
 });
 
@@ -370,5 +398,16 @@ describe("pomocniki interfejsu dokumentów", () => {
       },
     ]);
     expect(grouped.map((g) => g.category)).toEqual(["A", "OTHER"]);
+  });
+});
+
+describe("wiązanie szyfrogramu pliku z osobą i dokumentem", () => {
+  it("plik zaszyfrowany dla jednej osoby nie odszyfruje się jako dokument innej osoby", () => {
+    const keyring = parseKeyring([generateKeyEntry("k1")])!;
+    const anna = { organizationId: "org-1", recordId: documentRecordId("emp-anna", "doc-1"), field: "file" };
+    const piotr = { organizationId: "org-1", recordId: documentRecordId("emp-piotr", "doc-1"), field: "file" };
+    const encrypted = encryptBytesWith(keyring, Buffer.from("akta"), anna);
+    expect(Buffer.from(decryptBytesWith(keyring, encrypted.data, anna)).toString()).toBe("akta");
+    expect(() => decryptBytesWith(keyring, encrypted.data, piotr)).toThrow();
   });
 });

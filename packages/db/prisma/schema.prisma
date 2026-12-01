@@ -276,7 +276,7 @@ model EmployeeDocument {
 
   @@unique([organizationId, id])
   @@unique([storageKey])
-  @@index([organizationId, employeeId, category, createdAt])
+  @@index([organizationId, employeeId, createdAt, id])
   @@map("employee_documents")
   @@schema("public")
 }

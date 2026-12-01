@@ -63,12 +63,10 @@ export function DocumentsSection({
   client,
   card,
   isOwnProfile,
-  canReadDocuments,
 }: {
   client: HiraHRClient;
   card: PersonCard;
   isOwnProfile: boolean;
-  canReadDocuments: boolean;
 }) {
   const toast = useToast();
   const [version, setVersion] = useState(0);
@@ -124,9 +122,9 @@ export function DocumentsSection({
 
   const refresh = () => setVersion((value) => value + 1);
   const summary = current.status === "ready" ? current.summary : null;
-  const canManage = summary?.access.canManage ?? false;
   const canUpload = summary?.access.canUpload ?? false;
-  const hasFullRead = canReadDocuments || canManage;
+  // Zakres liczy serwer dla tej konkretnej osoby (globalne możliwości konta mogą dotyczyć innej jednostki)
+  const hasFullRead = summary?.access.canRead ?? false;
   const title = isOwnProfile && !hasFullRead ? "Moje dokumenty" : "Akta osobowe";
   const description =
     isOwnProfile && !hasFullRead
@@ -421,6 +419,10 @@ function UploadDocumentDialog({
     event.preventDefault();
     if (!file) {
       setError("Wybierz plik do dodania.");
+      return;
+    }
+    if (maxFileBytes !== null && file.size > maxFileBytes) {
+      setError(`Plik jest za duży. Największy dozwolony rozmiar to ${formatFileSize(maxFileBytes)}.`);
       return;
     }
     setSaving(true);

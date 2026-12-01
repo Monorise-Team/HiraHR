@@ -26,13 +26,16 @@ CREATE TABLE "public"."employee_documents" (
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
 
     CONSTRAINT "employee_documents_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "employee_documents_title_check" CHECK (char_length(btrim("title")) BETWEEN 1 AND 200),
+    CONSTRAINT "employee_documents_title_check" CHECK (char_length("title") BETWEEN 1 AND 200 AND btrim("title") <> ''),
     CONSTRAINT "employee_documents_file_name_check" CHECK (char_length("file_name") BETWEEN 1 AND 255),
     CONSTRAINT "employee_documents_content_type_check" CHECK (char_length("content_type") BETWEEN 1 AND 100),
     -- Twardy sufit 100 MB; zwykły limit pliku (25 MB) pilnuje aplikacja
     CONSTRAINT "employee_documents_size_check" CHECK ("size_bytes" BETWEEN 1 AND 104857600),
     CONSTRAINT "employee_documents_sha256_check" CHECK ("sha256" ~ '^[0-9a-f]{64}$'),
-    CONSTRAINT "employee_documents_storage_key_check" CHECK (char_length("storage_key") BETWEEN 1 AND 512),
+    -- Klucz obiektu wynika z wiersza: plik nie może wskazywać obiektu innej osoby ani firmy we wspólnym zasobniku
+    CONSTRAINT "employee_documents_storage_key_check" CHECK (
+        "storage_key" = 'documents/' || "organization_id"::text || '/' || "employee_id"::text || '/' || "id"::text
+    ),
     CONSTRAINT "employee_documents_encryption_key_id_check" CHECK ("encryption_key_id" ~ '^[A-Za-z0-9_-]{1,32}$'),
     CONSTRAINT "employee_documents_notes_check" CHECK ("notes" IS NULL OR char_length("notes") <= 1000)
 );
@@ -53,7 +56,7 @@ CREATE TABLE "public"."document_access_log" (
 );
 
 -- CreateIndex
-CREATE INDEX "employee_documents_organization_id_employee_id_category_cre_idx" ON "public"."employee_documents"("organization_id", "employee_id", "category", "created_at");
+CREATE INDEX "employee_documents_organization_id_employee_id_created_at_i_idx" ON "public"."employee_documents"("organization_id", "employee_id", "created_at", "id");
 CREATE UNIQUE INDEX "employee_documents_organization_id_id_key" ON "public"."employee_documents"("organization_id", "id");
 CREATE UNIQUE INDEX "employee_documents_storage_key_key" ON "public"."employee_documents"("storage_key");
 CREATE INDEX "document_access_log_org_employee_created_idx" ON "public"."document_access_log"("organization_id", "employee_id", "created_at", "id");

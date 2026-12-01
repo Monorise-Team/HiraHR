@@ -181,8 +181,34 @@ export function sanitizeDocumentFileName(rawName: string): string {
   while (result.startsWith(".")) {
     result = result.replace(/^\.+/, "").trim();
   }
-  result = truncateUtf16Safe(result, MAX_DOCUMENT_FILE_NAME_LENGTH);
+  if (result.length > MAX_DOCUMENT_FILE_NAME_LENGTH) {
+    // Za długą nazwę przycinamy przed rozszerzeniem, żeby `.docx` albo `.pdf` zostało (typ pliku i pobieranie)
+    const extension = /\.[A-Za-z0-9]{1,15}$/.exec(result)?.[0] ?? "";
+    const stem = result.slice(0, result.length - extension.length);
+    result = `${truncateUtf16Safe(stem, MAX_DOCUMENT_FILE_NAME_LENGTH - extension.length).trimEnd()}${extension}`;
+  }
   return result.length > 0 ? result : FALLBACK_DOCUMENT_FILE_NAME;
+}
+
+/**
+ * Nagłówki bezpieczeństwa treści dokumentu: zawsze `nosniff`, `no-store` (akta nie trafiają do pamięci
+ * przeglądarki, każde otwarcie jest w dzienniku) i zakaz osadzania. PDF otwierany w karcie nie może mieć
+ * `sandbox`, bo wbudowana przeglądarka PDF w Chromium jest wtyczką, którą `sandbox` blokuje.
+ */
+export function documentContentHeaders(contentType: string, inline: boolean): Record<string, string> {
+  let policy = "default-src 'none'; sandbox; frame-ancestors 'none'";
+  if (inline && contentType === "application/pdf") {
+    policy =
+      "default-src 'none'; object-src 'self'; img-src 'self' data: blob:; style-src 'unsafe-inline'; frame-ancestors 'none'";
+  } else if (inline && contentType.startsWith("image/")) {
+    policy = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox; frame-ancestors 'none'";
+  }
+  return {
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": policy,
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Cache-Control": "no-store",
+  };
 }
 
 /** Domyślny tytuł dokumentu na podstawie oczyszczonej nazwy pliku bez ostatniego rozszerzenia. */

@@ -30,7 +30,8 @@ import {
   detectDocumentContentType,
   documentContentUrl,
   formatMaxFileLimitMessage,
-  matchesIfNoneMatch,
+  documentContentHeaders,
+  isInlineDocumentContentType,
   MULTIPART_CONTENT_LENGTH_OVERHEAD_BYTES,
   readBoundedMultipartBody,
   sanitizeDocumentFileName,
@@ -47,12 +48,13 @@ import { deleteObject, getObject, putObject } from "./file-storage";
 import { decodeCursor, encodeCursor, fromIsoDate, queryRecord, toIsoDate, todayInPoland } from "./people-service";
 import { assertPermission, assertProductAccess, getPermissionSnapshot } from "./permissions";
 
-const CONTENT_SECURITY_HEADERS: Record<string, string> = {
-  "X-Content-Type-Options": "nosniff",
-  "Content-Security-Policy": "default-src 'none'; sandbox",
-  "Cross-Origin-Resource-Policy": "same-origin",
-  "Cache-Control": "private, no-cache",
-};
+/**
+ * Identyfikator w AAD szyfrowania pliku: firma jest w AAD osobno, a pracownik i dokument tutaj,
+ * więc szyfrogramu nie da się podpiąć pod dokument innej osoby ani innej firmy.
+ */
+export function documentRecordId(employeeId: string, documentId: string): string {
+  return `${employeeId}:${documentId}`;
+}
 
 const UNSUPPORTED_FILE_TYPE_MESSAGE =
   "Nieobsługiwany typ pliku. Dozwolone: PDF, PNG, JPEG, GIF, WebP, DOCX, XLSX, ODT, ODS.";
@@ -291,6 +293,7 @@ export async function getDocumentsSummary(caller: Caller, employeeId: string): P
     retention,
     counts,
     access: {
+      canRead: context.access.canRead,
       canManage: context.access.canManage,
       canUpload: context.access.canManage,
     },
@@ -429,7 +432,7 @@ export async function uploadEmployeeDocument(
 
   const encrypted = encryptBytes(bytes, {
     organizationId: caller.organizationId,
-    recordId: documentId,
+    recordId: documentRecordId(employeeId, documentId),
     field: "file",
   });
 
@@ -490,22 +493,12 @@ export async function uploadEmployeeDocument(
 
 export async function getDocumentContent(caller: Caller, documentId: string, request: NextRequest): Promise<Response> {
   const { document } = await loadVisibleDocument(caller, documentId);
-  const etag = `"${document.sha256}"`;
 
-  if (matchesIfNoneMatch(request.headers.get("if-none-match"), etag)) {
-    return new Response(null, {
-      status: 304,
-      headers: {
-        ...CONTENT_SECURITY_HEADERS,
-        ETag: etag,
-      },
-    });
-  }
-
+  // Każde otwarcie akt trafia do dziennika, więc bez skrótu w nagłówkach i bez odpowiedzi 304 z pamięci przeglądarki
   const encryptedBytes = await getObject(document.storageKey, { abortSignal: request.signal });
   const plainBytes = decryptBytes(encryptedBytes, {
     organizationId: caller.organizationId,
-    recordId: document.id,
+    recordId: documentRecordId(document.employeeId, document.id),
     field: "file",
   });
 
@@ -530,14 +523,14 @@ export async function getDocumentContent(caller: Caller, documentId: string, req
     }),
   );
 
-  return new Response(Buffer.from(plainBytes), {
+  // Widok na ten sam bufor zamiast kopii (plik może mieć 25 MB)
+  return new Response(new Uint8Array(plainBytes.buffer as ArrayBuffer, plainBytes.byteOffset, plainBytes.byteLength), {
     status: 200,
     headers: {
-      ...CONTENT_SECURITY_HEADERS,
+      ...documentContentHeaders(document.contentType, isInlineDocumentContentType(document.contentType)),
       "Content-Type": document.contentType,
       "Content-Length": String(plainBytes.byteLength),
       "Content-Disposition": buildContentDisposition(document.fileName, document.contentType),
-      ETag: etag,
     },
   });
 }
@@ -556,8 +549,10 @@ export async function updateEmployeeDocument(
   const input = UpdateDocumentInput.parse(raw);
 
   const updated = await withUser(getDb(), caller, async (tx) => {
-    const existing = await tx.employeeDocument.findUnique({ where: { id: document.id }, select: { id: true } });
-    if (!existing) {
+    // Blokada wiersza: równoczesne usunięcie kończy się 404, a nie błędem Prisma (P2025)
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "public"."employee_documents" WHERE id = ${document.id}::uuid FOR UPDATE`;
+    if (locked.length === 0) {
       throw new ApiFailure(404, "NOT_FOUND", DOCUMENT_NOT_FOUND_MESSAGE);
     }
     const row = await tx.employeeDocument.update({

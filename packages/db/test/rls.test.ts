@@ -523,6 +523,36 @@ describe("RLS i ograniczenia tabel akt osobowych (etap 3, ADR-0104)", () => {
     await withUser(db, celina, (tx) => tx.employeeDocument.delete({ where: { id: celinaDocId } }));
   });
 
+  it("klucz pliku w magazynie musi wynikać z firmy, osoby i dokumentu w wierszu (CHECK)", async () => {
+    const docId = uuidv7();
+    const base = {
+      id: docId,
+      organizationId: acme,
+      employeeId: annaEmployee,
+      category: "B" as const,
+      title: "Umowa",
+      fileName: "umowa.pdf",
+      contentType: "application/pdf",
+      sizeBytes: 10,
+      sha256: "a".repeat(64),
+      encryptionKeyId: "k1",
+      uploadedByAccountId: anna.accountId,
+    };
+    // Wskazanie obiektu innej osoby albo pustego tytułu odrzuca baza
+    await expect(
+      withUser(db, anna, (tx) =>
+        tx.employeeDocument.create({ data: { ...base, storageKey: `documents/${acme}/${uuidv7()}/${docId}` } }),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      withUser(db, anna, (tx) =>
+        tx.employeeDocument.create({
+          data: { ...base, title: "   ", storageKey: `documents/${acme}/${annaEmployee}/${docId}` },
+        }),
+      ),
+    ).rejects.toThrow();
+  });
+
   it("dziennik akt osobowych jest tylko do dopisywania i wymaga zalogowanego aktora", async () => {
     const docId = uuidv7();
     const entry = await withUser(db, anna, (tx) =>

@@ -70,6 +70,14 @@ export function resolveS3RuntimeConfig(input: RawS3ConfigInput): S3ConfigDecisio
     };
   }
 
+  // Akta osobowe i podpisy żądań (klucz S3) nie mogą iść otwartym tekstem: w produkcji tylko HTTPS
+  if (input.nodeEnv === "production" && input.endpoint && !/^https:\/\//i.test(input.endpoint.trim())) {
+    return {
+      ok: false,
+      reason: "W środowisku produkcyjnym HIRAHR_S3_ENDPOINT musi używać HTTPS.",
+    };
+  }
+
   const clientConfig: S3ClientConfig = {
     region: input.region,
     forcePathStyle: input.forcePathStyle,

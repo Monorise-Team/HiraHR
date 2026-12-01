@@ -218,7 +218,30 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
         await send<null>("DELETE", `/documents/${segment(documentId)}`);
       },
       storageUsage: () => request<DocumentStorageUsage>("GET", "/documents/storage-usage"),
+      /** Adres treści dla przeglądarki z sesją BFF (link „Otwórz”/„Pobierz”). */
       contentUrl: (documentId: string) => documentContentUrl(documentId, baseUrl),
+      /** Pobranie treści z uwierzytelnieniem klienta (także z tokenem `Bearer`, którego link nie przeniesie). */
+      download: async (documentId: string): Promise<Blob> => {
+        const token = getToken ? await getToken() : null;
+        let response: Response;
+        try {
+          response = await fetchImpl(`${baseUrl}${API_PREFIX}/documents/${segment(documentId)}/content`, {
+            method: "GET",
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            credentials: getToken ? "omit" : "same-origin",
+          });
+        } catch {
+          throw new ApiError(0, { code: "INTERNAL_ERROR", message: "Brak połączenia z serwerem HiraHR", details: [] });
+        }
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => null)) as ApiResponse<unknown> | null;
+          throw new ApiError(
+            response.status,
+            payload?.error ?? { code: "INTERNAL_ERROR", message: `Błąd serwera (${response.status})`, details: [] },
+          );
+        }
+        return response.blob();
+      },
     },
     session: {
       me: () => request<Me>("GET", "/me"),

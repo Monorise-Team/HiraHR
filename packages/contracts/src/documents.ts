@@ -131,6 +131,8 @@ export const DocumentCategoryCounts = z.object({
 export type DocumentCategoryCounts = z.infer<typeof DocumentCategoryCounts>;
 
 export const DocumentsSummaryAccess = z.object({
+  /** Widzi wszystkie dokumenty tej osoby (`documents.read` albo `documents.manage` obejmujące osobę). */
+  canRead: z.boolean(),
   canManage: z.boolean(),
   canUpload: z.boolean(),
 });

@@ -99,7 +99,8 @@ export function decryptWith(ring: FieldKeyring, stored: string, context: FieldCo
   if (!key) {
     throw new Error(`Brak klucza „${keyId}” do odszyfrowania`);
   }
-  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivText, "base64url"));
+  // Jawna długość znacznika: krótszy (obcięty) znacznik jest odrzucany, a nie akceptowany
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivText, "base64url"), { authTagLength: 16 });
   decipher.setAAD(aad(context));
   decipher.setAuthTag(Buffer.from(tagText, "base64url"));
   return Buffer.concat([decipher.update(Buffer.from(ciphertextText, "base64url")), decipher.final()]).toString("utf8");
@@ -175,7 +176,7 @@ export function decryptBytesWith(ring: FieldKeyring, stored: Uint8Array, context
   if (stored.byteLength < ciphertextStart + TAG_LENGTH) {
     throw new Error("Zaszyfrowany plik jest niepełny");
   }
-  const keyId = Buffer.from(stored.subarray(BINARY_MAGIC.length + 1, ivStart)).toString("ascii");
+  const keyId = Buffer.from(stored.subarray(BINARY_MAGIC.length + 1, ivStart)).toString("latin1");
   if (!KEY_ID_PATTERN.test(keyId)) {
     throw new Error("Niepoprawny identyfikator klucza zaszyfrowanego pliku");
   }
@@ -187,7 +188,7 @@ export function decryptBytesWith(ring: FieldKeyring, stored: Uint8Array, context
   const tagStart = stored.byteLength - TAG_LENGTH;
   const ciphertext = stored.subarray(ciphertextStart, tagStart);
   const tag = stored.subarray(tagStart);
-  const decipher = createDecipheriv("aes-256-gcm", key, iv);
+  const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
   decipher.setAAD(aad(context));
   decipher.setAuthTag(tag);
   const plain = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
