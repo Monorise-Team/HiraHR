@@ -47,6 +47,7 @@ import {
 } from "./people-service";
 import { assertProductAccess, canOrganizationWide, getPermissionSnapshot } from "./permissions";
 import { countWorkingDays } from "@/lib/polish-calendar";
+import { requireCompanyDaysOff } from "./company-calendar";
 
 /**
  * Urlopy i nieobecności HiraHR (etap 2, ADR-0104).
@@ -456,10 +457,12 @@ export async function createLeaveRequest(caller: Caller, raw: unknown): Promise<
     status = "APPROVED";
   }
 
+  const daysOff = await requireCompanyDaysOff(caller.organizationId, input.startDate, input.endDate);
   const { workingDays } = countWorkingDays(
     input.startDate,
     input.endDate,
     context.directory.scheduleByEmployee.get(employeeId) ?? null,
+    daysOff,
   );
   if (workingDays === 0) {
     throw new ApiFailure(422, "VALIDATION_FAILED", "Wybrany okres nie obejmuje żadnego dnia pracy");
@@ -842,6 +845,12 @@ export async function previewWorkingDays(
   if (!context.access.self && !context.access.canManage) {
     throw new ApiFailure(403, "PERMISSION_DENIED", "Dni pracy innej osoby liczą kadry");
   }
-  const result = countWorkingDays(query.from, query.to, context.directory.scheduleByEmployee.get(employeeId) ?? null);
+  const daysOff = await requireCompanyDaysOff(caller.organizationId, query.from, query.to);
+  const result = countWorkingDays(
+    query.from,
+    query.to,
+    context.directory.scheduleByEmployee.get(employeeId) ?? null,
+    daysOff,
+  );
   return { workingDays: result.workingDays, holidays: [...result.holidays] };
 }
