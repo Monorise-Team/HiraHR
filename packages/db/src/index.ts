@@ -51,7 +51,23 @@ export async function withUser<T>(db: PrismaClient, actor: Actor, fn: (tx: Tx) =
   const accountId = assertUuid(actor.accountId, "actor.accountId");
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.organization_id', ${organizationId}, true),
-                                set_config('app.account_id', ${accountId}, true)`;
+                                set_config('app.account_id', ${accountId}, true),
+                                set_config('app.outbox_worker', '', true)`;
+    return fn(tx);
+  });
+}
+
+/**
+ * Działanie procesu wysyłającego outbox (`outbox_events`). Ustawia zmienną transakcji
+ * `app.outbox_worker = 'true'` przy wyczyszczonym kontekście firmy i konta, dzięki czemu
+ * polityki RLS pozwalają wyłącznie odczytać oczekujące zdarzenia i zapisać wynik wysyłki
+ * (bez prawa do INSERT i bez możliwości zmiany treści koperty).
+ */
+export async function withOutboxWorker<T>(db: PrismaClient, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.organization_id', '', true),
+                                set_config('app.account_id', '', true),
+                                set_config('app.outbox_worker', 'true', true)`;
     return fn(tx);
   });
 }

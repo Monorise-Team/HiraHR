@@ -33,6 +33,7 @@ import { resetMachineCoreTokenCache, setCoreRetryForTests } from "@/server/core"
 import { invalidateDirectoryCache } from "@/server/core-directory";
 import {
   CORE_DIRECTORY_READ_SCOPE,
+  CORE_EVENTS_PUBLISH_SCOPE,
   CORE_EVENTS_READ_SCOPE,
   CORE_NOTIFICATIONS_SEND_SCOPE,
   CORE_PERMISSIONS_READ_SCOPE,
@@ -109,6 +110,7 @@ beforeAll(async () => {
           CORE_PERMISSIONS_READ_SCOPE,
           CORE_DIRECTORY_READ_SCOPE,
           CORE_EVENTS_READ_SCOPE,
+          CORE_EVENTS_PUBLISH_SCOPE,
           CORE_NOTIFICATIONS_SEND_SCOPE,
         ],
       },

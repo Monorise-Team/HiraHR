@@ -99,3 +99,9 @@ export type EmployeeDocument = Prisma.EmployeeDocumentModel
  * zawsze w imieniu zalogowanej osoby; tytuł i część zapisane na chwilę zdarzenia (dokument mógł zniknąć).
  */
 export type DocumentAccessLog = Prisma.DocumentAccessLogModel
+/**
+ * Model OutboxEvent
+ * Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
+ * Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.
+ */
+export type OutboxEvent = Prisma.OutboxEventModel

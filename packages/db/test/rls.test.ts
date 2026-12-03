@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb, uuidv7, withUser, type Actor } from "../src/index.js";
+import { createDb, uuidv7, withOutboxWorker, withUser, type Actor } from "../src/index.js";
 
 // Rola aplikacji (hira_hr_app): RLS obowiązuje ją zawsze. Lokalnie: pnpm db:up && pnpm db:migrate.
 const url =
@@ -597,6 +597,191 @@ describe("RLS i ograniczenia tabel akt osobowych (etap 3, ADR-0104)", () => {
             documentTitle: "Podszyty wpis",
             category: "B",
             action: "DOWNLOAD",
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+  });
+});
+
+describe("RLS i ograniczenia tabeli outboxu zdarzeń (integracja K-05, ADR-0045, ADR-0105)", () => {
+  const OUTBOX_TABLES = ["outbox_events"] as const;
+  const annaEmployee = uuidv7();
+  const celinaEmployee = uuidv7();
+
+  it("tabela outbox_events ma włączone i wymuszone RLS oraz nie pozwala na DELETE", async () => {
+    const rows = await db.$queryRaw<{ relname: string; relrowsecurity: boolean; relforcerowsecurity: boolean }[]>`
+      SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace AND relname = ANY(${[...OUTBOX_TABLES]})
+    `;
+    expect(rows).toEqual([{ relname: "outbox_events", relrowsecurity: true, relforcerowsecurity: true }]);
+
+    const privileges = await db.$queryRaw<
+      { table: string; canSelect: boolean; canInsert: boolean; canUpdate: boolean; canDelete: boolean }[]
+    >`
+      SELECT relname AS "table",
+             has_table_privilege(current_user, oid, 'SELECT') AS "canSelect",
+             has_table_privilege(current_user, oid, 'INSERT') AS "canInsert",
+             has_table_privilege(current_user, oid, 'UPDATE') AS "canUpdate",
+             has_table_privilege(current_user, oid, 'DELETE') AS "canDelete"
+      FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname = ANY(${[...OUTBOX_TABLES]})
+    `;
+    expect(privileges).toEqual([
+      { table: "outbox_events", canSelect: true, canInsert: true, canUpdate: true, canDelete: false },
+    ]);
+  });
+
+  it("izoluje wiersze między firmami w withUser, a withOutboxWorker widzi i oznacza wysyłkę bez prawa do INSERT i zmiany koperty", async () => {
+    const acmeEventId = uuidv7();
+    const globexEventId = uuidv7();
+    const absenceA = uuidv7();
+    const absenceB = uuidv7();
+    const now = new Date("2026-12-03T08:00:00.000Z");
+
+    await withUser(db, anna, (tx) =>
+      tx.outboxEvent.create({
+        data: {
+          id: acmeEventId,
+          organizationId: acme,
+          type: "hirahr.absence.approved",
+          version: 1,
+          resourceType: "absence",
+          resourceId: absenceA,
+          resourceVersion: 1,
+          payload: { employeeId: annaEmployee, startDate: "2098-12-07", endDate: "2098-12-11" },
+          occurredAt: now,
+          nextAttemptAt: now,
+        },
+      }),
+    );
+    await withUser(db, celina, (tx) =>
+      tx.outboxEvent.create({
+        data: {
+          id: globexEventId,
+          organizationId: globex,
+          type: "hirahr.absence.approved",
+          version: 1,
+          resourceType: "absence",
+          resourceId: absenceB,
+          resourceVersion: 1,
+          payload: { employeeId: celinaEmployee, startDate: "2098-12-14", endDate: "2098-12-18" },
+          occurredAt: now,
+          nextAttemptAt: now,
+        },
+      }),
+    );
+
+    // W kontekście firmy widać wyłącznie własne wiersze, a bez kontekstu żadnego
+    expect(
+      await withUser(db, anna, (tx) => tx.outboxEvent.count({ where: { id: { in: [acmeEventId, globexEventId] } } })),
+    ).toBe(1);
+    expect(
+      await withUser(db, celina, (tx) => tx.outboxEvent.count({ where: { id: { in: [acmeEventId, globexEventId] } } })),
+    ).toBe(1);
+    expect(await db.outboxEvent.count({ where: { id: { in: [acmeEventId, globexEventId] } } })).toBe(0);
+
+    // Firma nie może zapisać zdarzenia dla innej firmy
+    await expect(
+      withUser(db, anna, (tx) =>
+        tx.outboxEvent.create({
+          data: {
+            id: uuidv7(),
+            organizationId: globex,
+            type: "hirahr.absence.approved",
+            version: 1,
+            resourceType: "absence",
+            resourceId: uuidv7(),
+            resourceVersion: 1,
+            payload: { employeeId: celinaEmployee, startDate: "2098-12-20", endDate: "2098-12-21" },
+            occurredAt: now,
+            nextAttemptAt: now,
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+
+    // Proces wysyłający (withOutboxWorker) widzi oba wiersze i może oznaczyć wysyłkę, ale nie może dopisać nowego wiersza
+    const workerSeen = await withOutboxWorker(db, (tx) =>
+      tx.outboxEvent.findMany({
+        where: { id: { in: [acmeEventId, globexEventId] } },
+        orderBy: { id: "asc" },
+      }),
+    );
+    expect(workerSeen).toHaveLength(2);
+
+    const publishedAt = new Date("2026-12-03T08:00:05.000Z");
+    await withOutboxWorker(db, (tx) =>
+      tx.outboxEvent.updateMany({
+        where: { id: { in: [acmeEventId, globexEventId] } },
+        data: { publishedAt },
+      }),
+    );
+
+    // Po zakończeniu withOutboxWorker kontekst nie przecieka na połączenie z puli
+    expect(await db.outboxEvent.count({ where: { id: { in: [acmeEventId, globexEventId] } } })).toBe(0);
+
+    await expect(
+      withOutboxWorker(db, (tx) =>
+        tx.outboxEvent.create({
+          data: {
+            id: uuidv7(),
+            organizationId: acme,
+            type: "hirahr.absence.approved",
+            version: 1,
+            resourceType: "absence",
+            resourceId: uuidv7(),
+            resourceVersion: 1,
+            payload: { employeeId: annaEmployee, startDate: "2098-12-22", endDate: "2098-12-23" },
+            occurredAt: now,
+            nextAttemptAt: now,
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+
+    // Trigger nie pozwala zmienić koperty zdarzenia, a CHECK blokuje obcy prefiks typu i duplikat wersji zasobu
+    await expect(
+      withOutboxWorker(db, (tx) =>
+        tx.outboxEvent.update({
+          where: { id: acmeEventId },
+          data: { type: "hirahr.absence.cancelled" },
+        }),
+      ),
+    ).rejects.toThrow(/niezmienna/);
+
+    await expect(
+      withUser(db, anna, (tx) =>
+        tx.outboxEvent.create({
+          data: {
+            id: uuidv7(),
+            organizationId: acme,
+            type: "other.absence.approved",
+            version: 1,
+            resourceType: "absence",
+            resourceId: uuidv7(),
+            resourceVersion: 1,
+            payload: { employeeId: annaEmployee, startDate: "2098-12-22", endDate: "2098-12-23" },
+            occurredAt: now,
+            nextAttemptAt: now,
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+
+    await expect(
+      withUser(db, anna, (tx) =>
+        tx.outboxEvent.create({
+          data: {
+            id: uuidv7(),
+            organizationId: acme,
+            type: "hirahr.absence.cancelled",
+            version: 1,
+            resourceType: "absence",
+            resourceId: absenceA,
+            resourceVersion: 1,
+            payload: { employeeId: annaEmployee, startDate: "2098-12-07", endDate: "2098-12-11" },
+            occurredAt: now,
+            nextAttemptAt: now,
           },
         }),
       ),

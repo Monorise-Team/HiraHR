@@ -6,7 +6,7 @@ const list = (value: string | undefined, fallback = "") =>
     .map((item) => item.trim())
     .filter(Boolean);
 
-const parseEventFeedIntervalMs = (value: string | undefined, fallback: number): number => {
+const parseIntervalMs = (value: string | undefined, fallback: number): number => {
   if (value === undefined || value.trim() === "") return fallback;
   const trimmed = value.trim();
   if (!/^(0|[1-9][0-9]*)$/.test(trimmed)) return 0;
@@ -111,7 +111,12 @@ export const config = {
   /** Interwał odpytywania kanału zdarzeń Core w ms (0 wyłącza; domyślnie 5000 w development, 0 poza nim). */
   get eventFeedIntervalMs() {
     const fallback = process.env.NODE_ENV === "development" ? 5000 : 0;
-    return parseEventFeedIntervalMs(process.env.HIRAHR_EVENT_FEED_INTERVAL_MS, fallback);
+    return parseIntervalMs(process.env.HIRAHR_EVENT_FEED_INTERVAL_MS, fallback);
+  },
+  /** Interwał ponawiania wysyłki outboxu zdarzeń do Core w ms (0 wyłącza; domyślnie 5000 w development, 0 poza nim). */
+  get outboxIntervalMs() {
+    const fallback = process.env.NODE_ENV === "development" ? 5000 : 0;
+    return parseIntervalMs(process.env.HIRAHR_OUTBOX_INTERVAL_MS, fallback);
   },
 
   // ── Magazyn plików zgodny z S3 (etap 3, ADR-0104) ─────────────────────────────────────────────────
