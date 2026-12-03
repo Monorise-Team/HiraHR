@@ -13,8 +13,8 @@ import {
   Skeleton,
   TextField,
 } from "@monorise-team/ui";
-import { Users } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { UserPlus, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { formatApiError } from "../api-errors";
 import { personHash } from "../app-views";
 import { CONTRACT_TYPE_LABELS, PERSON_STATUS_LABELS } from "../people-ui";
@@ -22,7 +22,88 @@ import { CONTRACT_TYPE_LABELS, PERSON_STATUS_LABELS } from "../people-ui";
 const PAGE_SIZE = 50;
 
 /** Lista ludzi w zasięgu uprawnień `hirahr.employees.read` (wyszukiwanie, filtr jednostki, kolejne strony). */
-export function PeopleView({ client, units }: { client: HiraHRClient; units: readonly Unit[] }) {
+/** Formularz zatrudnienia nowej osoby (K-06): osoba trafia do MonoriseCore bez konta; zaproszenie wysyła Portal. */
+function HireForm({ client, onHired }: { client: HiraHRClient; onHired: (employeeId: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const text = (name: string) => String(data.get(name) ?? "").trim();
+    setSaving(true);
+    setError(null);
+    try {
+      const hired = await client.people.hire({
+        firstName: text("firstName"),
+        lastName: text("lastName"),
+        ...(text("jobTitle") ? { jobTitle: text("jobTitle") } : {}),
+        ...(text("workEmail") ? { workEmail: text("workEmail") } : {}),
+      });
+      setOpen(false);
+      onHired(hired.employeeId);
+    } catch (failure) {
+      setError(formatApiError(failure, "Nie udało się dodać osoby."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div>
+        <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+          <UserPlus aria-hidden className="size-4" />
+          Dodaj pracownika
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <Card surface="middle" className="flex flex-col gap-3 p-4">
+      <p className="text-sm text-text-secondary">
+        Nowa osoba trafi do katalogu firmy w Monorise. Konto i zaproszenie wyśle Owner w Portalu.
+      </p>
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
+        <TextField name="firstName" label="Imię" required maxLength={80} autoComplete="off" />
+        <TextField name="lastName" label="Nazwisko" required maxLength={80} autoComplete="off" />
+        <TextField name="jobTitle" label="Stanowisko (opcjonalnie)" maxLength={120} autoComplete="off" />
+        <TextField
+          name="workEmail"
+          type="email"
+          label="Służbowy e-mail (opcjonalnie)"
+          maxLength={254}
+          autoComplete="off"
+        />
+        {error ? (
+          <div className="sm:col-span-2">
+            <Banner tone="danger" message={error} />
+          </div>
+        ) : null}
+        <div className="flex gap-2 sm:col-span-2">
+          <Button type="submit" disabled={saving}>
+            {saving ? "Zapisywanie…" : "Dodaj"}
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => setOpen(false)} disabled={saving}>
+            Anuluj
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+export function PeopleView({
+  client,
+  units,
+  canHire = false,
+}: {
+  client: HiraHRClient;
+  units: readonly Unit[];
+  canHire?: boolean;
+}) {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [unitId, setUnitId] = useState("");
@@ -99,6 +180,15 @@ export function PeopleView({ client, units }: { client: HiraHRClient; units: rea
         <h1 className="text-xl font-semibold text-text-primary">Ludzie</h1>
         <p className="text-sm text-text-secondary">Kartoteki osób, do których masz dostęp.</p>
       </div>
+
+      {canHire ? (
+        <HireForm
+          client={client}
+          onHired={(employeeId) => {
+            window.location.hash = personHash(employeeId);
+          }}
+        />
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-[1fr_16rem]">
         <TextField

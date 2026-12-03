@@ -14,7 +14,7 @@ Kadry Monorise w przeglądarce: kartoteka pracowników, umowy i stanowiska, urlo
 ## Integracje
 
 - **K-05 (ADR-0105):** zatwierdzone i anulowane nieobecności idą do kanału zdarzeń Core (`hirahr.absence.*`, bez rodzaju nieobecności) przez outbox z ponawianiem.
-- **K-06 (ADR-0106):** stan kadrowy z umów (stanowisko bieżącej umowy, grafik z etatu, status `ACTIVE`/`FORMER`) idzie do Core przez `updateHrEmployee` (osobny token z zakresem `core:employees.sync`). Zmiana umowy zapisuje zadanie w `core_employee_sync`; proces w tle wykonuje je z ponawianiem i przestawia na najbliższą przyszłą datę zmiany umowy (aneks od 1 stycznia wchodzi 1 stycznia). Konta logowania HiraHR nie zmienia.
+- **K-06 (ADR-0106):** stan kadrowy z umów (stanowisko bieżącej umowy, grafik z etatu, status `ACTIVE`/`FORMER`) idzie do Core przez `updateHrEmployee` (osobny token z zakresem `core:employees.sync`). Zmiana umowy zapisuje zadanie w `core_employee_sync`; proces w tle wykonuje je z ponawianiem i przestawia na najbliższą przyszłą datę zmiany umowy (aneks od 1 stycznia wchodzi 1 stycznia). Konta logowania HiraHR nie zmienia. Kadry z `employees.update` dla całej firmy zatrudniają też nowe osoby (`POST /api/v1/people`, przycisk „Dodaj pracownika” na liście ludzi): HiraHR zakłada pracownika w Core przez `createHrEmployee`, a konto i zaproszenie wysyła Owner w Portalu.
 - **Kalendarz dni wolnych (ADR-0107):** dni urlopu liczy z kalendarza firmy w Core (`getProductDirectoryCalendar`: święta ustawowe i dni wolne firmy z Portalu), z pamięcią na firmę i rok czyszczoną przez `organization.calendar.updated`; gdy kalendarza nie da się pobrać, odpowiada `503` zamiast liczyć z domysłem. Kalendarz zespołu w przeglądarce pokazuje na razie tylko święta ustawowe.
 
 ## Części

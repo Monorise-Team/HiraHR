@@ -82,6 +82,7 @@ export function capabilitiesFromSnapshot(snapshot: PermissionSnapshot): Capabili
     hasProductAccess: snapshot.products.includes(HIRAHR_PERMISSIONS.product),
     readEmployees: can(snapshot, keys["employees.read"]),
     updateEmployees: can(snapshot, keys["employees.update"]),
+    hireEmployees: canOrganizationWide(snapshot, keys["employees.update"]),
     readSensitive: canOrganizationWide(snapshot, keys["sensitive.read"]),
     updateSensitive: canOrganizationWide(snapshot, keys["sensitive.update"]),
     requestLeave: can(snapshot, keys["leave.request"]),

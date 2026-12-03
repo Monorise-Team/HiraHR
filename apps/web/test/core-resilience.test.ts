@@ -196,6 +196,7 @@ describe("odporność serwera HiraHR na krótkie awarie MonoriseCore", () => {
       hasProductAccess: true,
       readEmployees: true,
       updateEmployees: true,
+      hireEmployees: true,
       readSensitive: false,
       updateSensitive: false,
       requestLeave: false,

@@ -18,6 +18,8 @@ import {
   type EmployeeDocument,
   type EmploymentContract,
   type ErrorCode,
+  type HiredEmployee,
+  type HireEmployeeInput,
   type LeaveBalance,
   type LeaveRequest,
   type LeaveStatus,
@@ -134,6 +136,7 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
   return {
     people: {
       list: (query: PeopleListQuery = {}) => requestPage<PersonListItem>(`/people${queryString(query)}`),
+      hire: (input: HireEmployeeInput) => request<HiredEmployee>("POST", "/people", input),
       get: (employeeId: string) => request<PersonCard>("GET", `/people/${segment(employeeId)}`),
       update: (employeeId: string, input: UpdateProfileInput) =>
         request<PersonCard>("PATCH", `/people/${segment(employeeId)}`, input),

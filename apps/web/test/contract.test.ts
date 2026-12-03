@@ -78,6 +78,7 @@ const ROUTE_HANDLERS: Readonly<Record<string, NextRouteHandler>> = {
   "GET /api/v1/health": adapt(health.GET),
   "GET /api/v1/me": adapt(me.GET),
   "GET /api/v1/people": adapt(people.GET),
+  "POST /api/v1/people": adapt(people.POST),
   "GET /api/v1/people/{employeeId}": adapt(person.GET),
   "PATCH /api/v1/people/{employeeId}": adapt(person.PATCH),
   "GET /api/v1/people/{employeeId}/sensitive": adapt(personSensitive.GET),

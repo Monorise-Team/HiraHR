@@ -17,6 +17,7 @@ const SAMPLE_ME: Me = {
     hasProductAccess: true,
     readEmployees: true,
     updateEmployees: true,
+    hireEmployees: false,
     readSensitive: false,
     updateSensitive: false,
     requestLeave: false,
