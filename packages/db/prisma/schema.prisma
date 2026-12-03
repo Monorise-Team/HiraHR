@@ -298,3 +298,29 @@ model DocumentAccessLog {
   @@map("document_access_log")
   @@schema("public")
 }
+
+// ── Integracja K-05: transakcyjny outbox zdarzeń produktu (ADR-0045, ADR-0105) ───────────────────
+
+/// Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
+/// Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.
+model OutboxEvent {
+  id              String    @id @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  type            String
+  version         Int
+  resourceType    String    @map("resource_type")
+  resourceId      String    @map("resource_id")
+  resourceVersion Int       @map("resource_version")
+  payload         Json      @db.JsonB
+  occurredAt      DateTime  @map("occurred_at") @db.Timestamptz(3)
+  publishedAt     DateTime? @map("published_at") @db.Timestamptz(3)
+  attempts        Int       @default(0)
+  nextAttemptAt   DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  failedAt        DateTime? @map("failed_at") @db.Timestamptz(3)
+  lastError       String?   @map("last_error")
+
+  @@unique([organizationId, resourceType, resourceId, resourceVersion], map: "outbox_events_resource_version_key")
+  @@index([nextAttemptAt, occurredAt, id], map: "outbox_events_pending_idx")
+  @@map("outbox_events")
+  @@schema("public")
+}

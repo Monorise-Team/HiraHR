@@ -87,4 +87,54 @@ describe("Separacja firm w bazie danych (checkTenantIsolation, ADR-0037)", () =>
 
     expect(result.passed, formatViolations(result.violations)).toBe(true);
   });
+
+  it("outbox_events: firma B nigdy nie odczytuje zdarzeń outboxu firmy A przez politykę RLS", async () => {
+    const actorsByTenant = new Map<string, Actor>();
+    const seededIds: string[] = [];
+
+    const actorFor = (tenantId: string): Actor => {
+      let actor = actorsByTenant.get(tenantId);
+      if (!actor) {
+        actor = { organizationId: tenantId, accountId: uuidv7() };
+        actorsByTenant.set(tenantId, actor);
+      }
+      return actor;
+    };
+
+    const result = await checkTenantIsolation({
+      seedAsTenant: async (tenantId) => {
+        const actor = actorFor(tenantId);
+        const id = uuidv7();
+        seededIds.push(id);
+        const now = new Date();
+        await withUser(db, actor, (tx) =>
+          tx.outboxEvent.create({
+            data: {
+              id,
+              organizationId: actor.organizationId,
+              type: "hirahr.absence.approved",
+              version: 1,
+              resourceType: "absence",
+              resourceId: uuidv7(),
+              resourceVersion: 1,
+              payload: { employeeId: uuidv7(), startDate: "2098-12-07", endDate: "2098-12-11" },
+              occurredAt: now,
+              nextAttemptAt: now,
+            },
+          }),
+        );
+      },
+      readAsTenant: async (tenantId) => {
+        const actor = actorFor(tenantId);
+        return withUser(db, actor, (tx) =>
+          tx.outboxEvent.findMany({
+            where: { id: { in: seededIds } },
+            select: { id: true, organizationId: true },
+          }),
+        );
+      },
+    });
+
+    expect(result.passed, formatViolations(result.violations)).toBe(true);
+  });
 });
