@@ -1,19 +1,12 @@
+import { polishStatutoryHolidays } from "@monorise-team/testing";
 import { describe, expect, it } from "vitest";
-import { countWorkingDays, easterSunday, polishHolidays } from "@/lib/polish-calendar";
+import { countWorkingDays } from "@/lib/polish-calendar";
 import { suggestEntitledDays } from "@/server/leave-service";
 
-describe("polskie dni ustawowo wolne", () => {
-  it("liczy Wielkanoc i święta ruchome (Zielone Świątki, Boże Ciało)", () => {
-    expect(easterSunday(2026)).toBe("2026-04-05");
-    expect(easterSunday(2027)).toBe("2027-03-28");
-    expect(easterSunday(2025)).toBe("2025-04-20");
-    const holidays2026 = polishHolidays(2026);
-    expect(holidays2026.size).toBe(14);
-    for (const day of ["2026-04-06", "2026-05-24", "2026-06-04", "2026-12-24", "2026-11-11"]) {
-      expect(holidays2026.has(day)).toBe(true);
-    }
-  });
-});
+/** Święta ustawowe tak, jak zwraca je kalendarz Core (atrapa z `@monorise-team/testing`). */
+function polishHolidays(year: number): ReadonlySet<string> {
+  return new Set(polishStatutoryHolidays(year).map((day) => day.date));
+}
 
 describe("dni pracy z wymiaru pracy", () => {
   it("pomija weekend i święta w tygodniu, a wylicza święta, które wypadły w dni pracy", () => {

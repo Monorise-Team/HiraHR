@@ -6,6 +6,13 @@ import { ApiFailure } from "./api";
 
 type LocalDateString = string;
 
+/** Dzień wolny w kalendarzu firmy z Core: święto ustawowe albo dzień wolny wyznaczony przez firmę (ADR-0107). */
+export interface CompanyCalendarDay {
+  readonly date: LocalDateString;
+  readonly kind: "STATUTORY" | "COMPANY_DAY_OFF";
+  readonly name: string;
+}
+
 /**
  * Domyślny czas ważności pamięci podręcznej kalendarza dni wolnych firmy (1 godzina).
  * Zmiana kalendarza w Core emituje zdarzenie `organization.calendar.updated`, które
@@ -35,6 +42,7 @@ export interface GetCompanyDayOffDatesForYearsParams {
 }
 
 export interface CompanyCalendarCache {
+  getCalendarDays(params: GetCompanyDayOffDatesParams): Promise<readonly CompanyCalendarDay[]>;
   getDayOffDates(params: GetCompanyDayOffDatesParams): Promise<ReadonlySet<LocalDateString>>;
   getDayOffDatesForYears(params: GetCompanyDayOffDatesForYearsParams): Promise<ReadonlySet<LocalDateString>>;
   invalidate(filter?: CompanyCalendarCacheFilter): void;
@@ -48,6 +56,7 @@ export interface CreateCompanyCalendarCacheOptions {
 
 interface CachedCalendarEntry {
   readonly fetchedAtMs: number;
+  readonly days: readonly CompanyCalendarDay[];
   readonly daysOff: ReadonlySet<LocalDateString>;
 }
 
@@ -56,10 +65,10 @@ function cacheKey(organizationId: string, year: number): string {
 }
 
 /**
- * Tworzy pamięć podręczną kalendarza dni wolnych firmy z MonoriseCore (`GET /core/v1/products/timotime/directory/calendar`,
+ * Tworzy pamięć podręczną kalendarza dni wolnych firmy z MonoriseCore (`GET /core/v1/products/hirahr/directory/calendar`,
  * zakres `core:directory.read`, ADR-0107).
  *
- * Przechowuje zbiór dat `YYYY-MM-DD` o rodzaju `STATUTORY` lub `COMPANY_DAY_OFF` dla pary `(organizationId, year)`
+ * Przechowuje dni (data `YYYY-MM-DD`, rodzaj `STATUTORY` lub `COMPANY_DAY_OFF`, nazwa) dla pary `(organizationId, year)`
  * przez `ttlMs` oraz umożliwia natychmiastowe unieważnienie po zdarzeniu `organization.calendar.updated`.
  * Błędy odczytu z Core nie są buforowane.
  */
@@ -69,12 +78,12 @@ export function createCompanyCalendarCache(options: CreateCompanyCalendarCacheOp
   const entries = new Map<string, CachedCalendarEntry>();
   let generation = 0;
 
-  async function getDayOffDates(params: GetCompanyDayOffDatesParams): Promise<ReadonlySet<LocalDateString>> {
+  async function loadEntry(params: GetCompanyDayOffDatesParams): Promise<CachedCalendarEntry> {
     const key = cacheKey(params.organizationId, params.year);
     const nowMs = params.nowMs ?? getNowMs();
     const cached = entries.get(key);
     if (cached && nowMs >= cached.fetchedAtMs && nowMs - cached.fetchedAtMs < ttlMs) {
-      return cached.daysOff;
+      return cached;
     }
 
     const requestGeneration = generation;
@@ -84,18 +93,28 @@ export function createCompanyCalendarCache(options: CreateCompanyCalendarCacheOp
       query: { organizationId: params.organizationId, year: params.year },
     });
 
-    const daysOff = new Set<LocalDateString>();
+    const days: CompanyCalendarDay[] = [];
     for (const day of calendar.days) {
       if (day.kind === "STATUTORY" || day.kind === "COMPANY_DAY_OFF") {
-        daysOff.add(day.date);
+        days.push({ date: day.date, kind: day.kind, name: day.name });
       }
     }
+    days.sort((a, b) => a.date.localeCompare(b.date));
+    const entry: CachedCalendarEntry = { fetchedAtMs: nowMs, days, daysOff: new Set(days.map((day) => day.date)) };
 
     // Jeśli w trakcie żądania przyszło unieważnienie, nie zapisujemy potencjalnie nieaktualnej odpowiedzi.
     if (generation === requestGeneration) {
-      entries.set(key, { fetchedAtMs: nowMs, daysOff });
+      entries.set(key, entry);
     }
-    return daysOff;
+    return entry;
+  }
+
+  async function getCalendarDays(params: GetCompanyDayOffDatesParams): Promise<readonly CompanyCalendarDay[]> {
+    return (await loadEntry(params)).days;
+  }
+
+  async function getDayOffDates(params: GetCompanyDayOffDatesParams): Promise<ReadonlySet<LocalDateString>> {
+    return (await loadEntry(params)).daysOff;
   }
 
   async function getDayOffDatesForYears(
@@ -161,7 +180,7 @@ export function createCompanyCalendarCache(options: CreateCompanyCalendarCacheOp
     }
   }
 
-  return { getDayOffDates, getDayOffDatesForYears, invalidate };
+  return { getCalendarDays, getDayOffDates, getDayOffDatesForYears, invalidate };
 }
 
 /**
@@ -175,6 +194,25 @@ const companyCalendarCache = (processGlobal.__hirahrCompanyCalendarCache ??= cre
 /** Zwraca współdzieloną w procesie pamięć podręczną kalendarza dni wolnych firmy. */
 export function getCompanyCalendarCache(): CompanyCalendarCache {
   return companyCalendarCache;
+}
+
+/**
+ * Dni wolne firmy w roku z nazwami (kalendarz zespołu, ADR-0107). Gdy kalendarza nie da się pobrać z Core, odpowiada
+ * `503`: bez Core nie pokazujemy zgadywanych dni wolnych.
+ */
+export async function requireCompanyCalendarDays(
+  organizationId: string,
+  year: number,
+): Promise<readonly CompanyCalendarDay[]> {
+  try {
+    return await companyCalendarCache.getCalendarDays({ organizationId, year });
+  } catch {
+    throw new ApiFailure(
+      503,
+      "INTERNAL_ERROR",
+      "Nie udało się pobrać kalendarza dni wolnych firmy. Spróbuj ponownie za chwilę.",
+    );
+  }
 }
 
 /** Pobiera zbiór dni wolnych firmy (`STATUTORY` i `COMPANY_DAY_OFF`) dla firmy i roku. */

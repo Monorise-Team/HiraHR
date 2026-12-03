@@ -1,6 +1,7 @@
 import "server-only";
 import { can, scopeOf, type PermissionSnapshot } from "@monorise-team/permissions";
 import {
+  CompanyDaysOffQuery,
   CreateLeaveRequestInput,
   DecideLeaveRequestInput,
   EMPLOYMENT_CONTRACT_TYPES,
@@ -14,6 +15,7 @@ import {
   VACATION_POOL_TYPES,
   WorkingDaysQuery,
   type CalendarAbsence,
+  type CompanyDaysOff,
   type LeaveBalance,
   type LeaveRequest,
   type LeaveStatus,
@@ -47,7 +49,7 @@ import {
 } from "./people-service";
 import { assertProductAccess, canOrganizationWide, getPermissionSnapshot } from "./permissions";
 import { countWorkingDays } from "@/lib/polish-calendar";
-import { requireCompanyDaysOff } from "./company-calendar";
+import { requireCompanyCalendarDays, requireCompanyDaysOff } from "./company-calendar";
 
 /**
  * Urlopy i nieobecności HiraHR (etap 2, ADR-0104).
@@ -832,6 +834,13 @@ export async function getLeaveCalendar(
     });
   }
   return pageByOffset(items, query.cursor, query.limit);
+}
+
+/** Dni wolne firmy w roku z kalendarza Core (święta ustawowe i dni wolne firmy z nazwami) dla kalendarza zespołu. */
+export async function listCompanyDaysOff(caller: Caller, searchParams: URLSearchParams): Promise<CompanyDaysOff> {
+  const query = CompanyDaysOffQuery.parse(queryRecord(searchParams));
+  const days = await requireCompanyCalendarDays(caller.organizationId, query.year);
+  return { year: query.year, days: [...days] };
 }
 
 /** Podgląd liczby dni pracy w okresie (wymiar pracy osoby z Core i polskie święta). */

@@ -8,6 +8,7 @@
 import {
   API_PREFIX,
   CalendarAbsence,
+  CompanyDaysOff,
   CreateContractInput,
   CreateLeaveRequestInput,
   CreatePositionInput,
@@ -745,6 +746,33 @@ export const ROUTES = {
     responseSchemaName: "WorkingDaysResponse",
     responseDescription: "Liczba dni pracy i święta w okresie.",
     errors: { 401: AUTH_401, 403: ACCESS_403, 404: NOT_FOUND, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  getCompanyDaysOff: {
+    method: "GET",
+    path: `${API_PREFIX}/leave/days-off`,
+    operationId: "getCompanyDaysOff",
+    tag: "Leave",
+    summary: "Dni wolne firmy w roku",
+    description:
+      "Kalendarz dni wolnych firmy z MonoriseCore (ADR-0107): polskie święta ustawowe (`STATUTORY`) i dni wolne " +
+      "wyznaczone przez firmę (`COMPANY_DAY_OFF`) z nazwami, np. do kalendarza zespołu. Gdy Core nie odpowiada, `503`.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [
+      {
+        name: "year",
+        in: "query",
+        required: true,
+        description: "Rok kalendarzowy.",
+        schema: z.number().int().min(2000).max(2100),
+      },
+    ],
+    dataSchemaName: "CompanyDaysOff",
+    dataSchema: CompanyDaysOff,
+    responseSchemaName: "CompanyDaysOffResponse",
+    responseDescription: "Dni wolne firmy posortowane według daty.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
   },
   getLeaveBalance: {
     method: "GET",
