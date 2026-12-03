@@ -408,6 +408,7 @@ export const ModelName = {
   LeaveRequest: 'LeaveRequest',
   EmployeeDocument: 'EmployeeDocument',
   DocumentAccessLog: 'DocumentAccessLog',
+  CoreEmployeeSync: 'CoreEmployeeSync',
   OutboxEvent: 'OutboxEvent'
 } as const
 
@@ -424,7 +425,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "position" | "employeeProfile" | "employmentContract" | "sensitiveAccessLog" | "leaveEntitlement" | "leaveRequest" | "employeeDocument" | "documentAccessLog" | "outboxEvent"
+    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "position" | "employeeProfile" | "employmentContract" | "sensitiveAccessLog" | "leaveEntitlement" | "leaveRequest" | "employeeDocument" | "documentAccessLog" | "coreEmployeeSync" | "outboxEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1242,6 +1243,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    CoreEmployeeSync: {
+      payload: Prisma.$CoreEmployeeSyncPayload<ExtArgs>
+      fields: Prisma.CoreEmployeeSyncFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.CoreEmployeeSyncFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CoreEmployeeSyncPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.CoreEmployeeSyncFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CoreEmployeeSyncPayload>
+        }
+        findFirst: {
+          args: Prisma.CoreEmployeeSyncFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CoreEmployeeSyncPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.CoreEmployeeSyncFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CoreEmployeeSyncPayload>
+        }
+        findMany: {
+          args: Prisma.CoreEmployeeSyncFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CoreEmployeeSyncPayload>[]
+        }
+        create: {
+          args: Prisma.CoreEmployeeSyncCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CoreEmployeeSyncPayload>
+        }
+        createMany: {
+          args: Prisma.CoreEmployeeSyncCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.CoreEmployeeSyncCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CoreEmployeeSyncPayload>[]
+        }
+        delete: {
+          args: Prisma.CoreEmployeeSyncDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CoreEmployeeSyncPayload>
+        }
+        update: {
+          args: Prisma.CoreEmployeeSyncUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CoreEmployeeSyncPayload>
+        }
+        deleteMany: {
+          args: Prisma.CoreEmployeeSyncDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.CoreEmployeeSyncUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.CoreEmployeeSyncUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CoreEmployeeSyncPayload>[]
+        }
+        upsert: {
+          args: Prisma.CoreEmployeeSyncUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CoreEmployeeSyncPayload>
+        }
+        aggregate: {
+          args: Prisma.CoreEmployeeSyncAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateCoreEmployeeSync>
+        }
+        groupBy: {
+          args: Prisma.CoreEmployeeSyncGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CoreEmployeeSyncGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.CoreEmployeeSyncCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CoreEmployeeSyncCountAggregateOutputType> | number
+        }
+      }
+    }
     OutboxEvent: {
       payload: Prisma.$OutboxEventPayload<ExtArgs>
       fields: Prisma.OutboxEventFieldRefs
@@ -1525,6 +1600,18 @@ export const DocumentAccessLogScalarFieldEnum = {
 } as const
 
 export type DocumentAccessLogScalarFieldEnum = (typeof DocumentAccessLogScalarFieldEnum)[keyof typeof DocumentAccessLogScalarFieldEnum]
+
+
+export const CoreEmployeeSyncScalarFieldEnum = {
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  nextRunOn: 'nextRunOn',
+  attempts: 'attempts',
+  lastError: 'lastError',
+  updatedAt: 'updatedAt'
+} as const
+
+export type CoreEmployeeSyncScalarFieldEnum = (typeof CoreEmployeeSyncScalarFieldEnum)[keyof typeof CoreEmployeeSyncScalarFieldEnum]
 
 
 export const OutboxEventScalarFieldEnum = {
@@ -1923,6 +2010,7 @@ export type GlobalOmitConfig = {
   leaveRequest?: Prisma.LeaveRequestOmit
   employeeDocument?: Prisma.EmployeeDocumentOmit
   documentAccessLog?: Prisma.DocumentAccessLogOmit
+  coreEmployeeSync?: Prisma.CoreEmployeeSyncOmit
   outboxEvent?: Prisma.OutboxEventOmit
 }
 

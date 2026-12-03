@@ -11,6 +11,11 @@ Kadry Monorise w przeglądarce: kartoteka pracowników, umowy i stanowiska, urlo
 | 2    | urlopy i nieobecności: salda 20/26 dni, wnioski, akceptacja kierownika, kalendarz zespołu, e-maile przez Core | gotowy |
 | 3    | dokumenty: akta osobowe w częściach A–E, magazyn zgodny z S3, terminy przechowywania                          | gotowy |
 
+## Integracje
+
+- **K-05 (ADR-0105):** zatwierdzone i anulowane nieobecności idą do kanału zdarzeń Core (`hirahr.absence.*`, bez rodzaju nieobecności) przez outbox z ponawianiem.
+- **K-06 (ADR-0106):** stan kadrowy z umów (stanowisko bieżącej umowy, grafik z etatu, status `ACTIVE`/`FORMER`) idzie do Core przez `updateHrEmployee` (osobny token z zakresem `core:employees.sync`). Zmiana umowy zapisuje zadanie w `core_employee_sync`; proces w tle wykonuje je z ponawianiem i przestawia na najbliższą przyszłą datę zmiany umowy (aneks od 1 stycznia wchodzi 1 stycznia). Konta logowania HiraHR nie zmienia.
+
 ## Części
 
 | Katalog              | Co to jest                                                                                        |

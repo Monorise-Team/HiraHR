@@ -58,6 +58,24 @@ export async function withUser<T>(db: PrismaClient, actor: Actor, fn: (tx: Tx) =
 }
 
 /**
+ * Działanie procesu w tle w kontekście jednej firmy, bez osoby (np. synchronizacja kadr z Core, K-06). Polityki RLS
+ * oparte tylko na `app.organization_id` działają jak dla osoby z tej firmy; polityki wymagające konta odmawiają.
+ */
+export async function withOrganizationSystem<T>(
+  db: PrismaClient,
+  organizationId: string,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  const orgId = assertUuid(organizationId, "organizationId");
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.organization_id', ${orgId}, true),
+                                set_config('app.account_id', '', true),
+                                set_config('app.outbox_worker', '', true)`;
+    return fn(tx);
+  });
+}
+
+/**
  * Działanie procesu wysyłającego outbox (`outbox_events`). Ustawia zmienną transakcji
  * `app.outbox_worker = 'true'` przy wyczyszczonym kontekście firmy i konta, dzięki czemu
  * polityki RLS pozwalają wyłącznie odczytać oczekujące zdarzenia i zapisać wynik wysyłki

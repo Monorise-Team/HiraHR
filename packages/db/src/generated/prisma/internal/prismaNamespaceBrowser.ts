@@ -62,6 +62,7 @@ export const ModelName = {
   LeaveRequest: 'LeaveRequest',
   EmployeeDocument: 'EmployeeDocument',
   DocumentAccessLog: 'DocumentAccessLog',
+  CoreEmployeeSync: 'CoreEmployeeSync',
   OutboxEvent: 'OutboxEvent'
 } as const
 
@@ -251,6 +252,18 @@ export const DocumentAccessLogScalarFieldEnum = {
 } as const
 
 export type DocumentAccessLogScalarFieldEnum = (typeof DocumentAccessLogScalarFieldEnum)[keyof typeof DocumentAccessLogScalarFieldEnum]
+
+
+export const CoreEmployeeSyncScalarFieldEnum = {
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  nextRunOn: 'nextRunOn',
+  attempts: 'attempts',
+  lastError: 'lastError',
+  updatedAt: 'updatedAt'
+} as const
+
+export type CoreEmployeeSyncScalarFieldEnum = (typeof CoreEmployeeSyncScalarFieldEnum)[keyof typeof CoreEmployeeSyncScalarFieldEnum]
 
 
 export const OutboxEventScalarFieldEnum = {

@@ -37,6 +37,7 @@ import {
 } from "./people-access";
 import { pageByOffset } from "./pagination";
 import { assertProductAccess, getPermissionSnapshot } from "./permissions";
+import { flushCoreEmployeeSync, scheduleCoreEmployeeSync } from "./core-employee-sync";
 
 // ── Pomocnicze ──────────────────────────────────────────────────────────────
 
@@ -537,8 +538,10 @@ export async function createContract(caller: Caller, employeeId: string, raw: un
       select: contractSelect,
     });
     if (salaryEncrypted) await appendAccessLog(tx, caller, employeeId, "UPDATE", ["salary"]);
+    await scheduleCoreEmployeeSync(tx, caller.organizationId, employeeId);
     return created;
   });
+  await flushCoreEmployeeSync(caller.organizationId);
   return toContractView(row, todayInPoland());
 }
 
@@ -615,8 +618,10 @@ export async function updateContract(caller: Caller, contractId: string, raw: un
       select: contractSelect,
     });
     if (salaryEncrypted !== undefined) await appendAccessLog(tx, caller, contract.employeeId, "UPDATE", ["salary"]);
+    await scheduleCoreEmployeeSync(tx, caller.organizationId, contract.employeeId);
     return updated;
   });
+  await flushCoreEmployeeSync(caller.organizationId);
   return toContractView(row, todayInPoland());
 }
 
@@ -628,7 +633,9 @@ export async function deleteContract(caller: Caller, contractId: string): Promis
   await withUser(getDb(), caller, async (tx) => {
     await tx.employmentContract.delete({ where: { id: contract.id } });
     if (contract.salaryEncrypted) await appendAccessLog(tx, caller, contract.employeeId, "UPDATE", ["salary"]);
+    await scheduleCoreEmployeeSync(tx, caller.organizationId, contract.employeeId);
   });
+  await flushCoreEmployeeSync(caller.organizationId);
 }
 
 // ── Jednostki ───────────────────────────────────────────────────────────────

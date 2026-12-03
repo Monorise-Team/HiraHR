@@ -301,6 +301,21 @@ model DocumentAccessLog {
 
 // ── Integracja K-05: transakcyjny outbox zdarzeń produktu (ADR-0045, ADR-0105) ───────────────────
 
+/// Zadanie wysłania stanu kadrowego pracownika do Core (K-06, ADR-0106): stanowisko, grafik z etatu, status.
+model CoreEmployeeSync {
+  organizationId String   @map("organization_id") @db.Uuid
+  employeeId     String   @map("employee_id") @db.Uuid
+  nextRunOn      DateTime @map("next_run_on") @db.Date
+  attempts       Int      @default(0)
+  lastError      String?  @map("last_error")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([organizationId, employeeId])
+  @@index([nextRunOn])
+  @@map("core_employee_sync")
+  @@schema("public")
+}
+
 /// Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
 /// Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.
 model OutboxEvent {
