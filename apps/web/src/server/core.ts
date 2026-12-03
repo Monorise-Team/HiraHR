@@ -5,7 +5,7 @@ import type { Me } from "@hirahr/contracts";
 import { ApiFailure } from "./api";
 import type { Caller } from "./auth";
 import { config } from "./config";
-import { CORE_MACHINE_SCOPES, createMachineTokenProvider } from "./core-machine";
+import { CORE_EMPLOYEES_SYNC_SCOPE, CORE_MACHINE_SCOPES, createMachineTokenProvider } from "./core-machine";
 
 const machineTokenProvider = createMachineTokenProvider({
   getConfig: () => ({
@@ -16,6 +16,26 @@ const machineTokenProvider = createMachineTokenProvider({
   }),
   scope: CORE_MACHINE_SCOPES,
 });
+
+/** Osobny token z samym `core:employees.sync` do synchronizacji kadr (K-06), żeby nie zmieniać głównego tokenu. */
+const employeesSyncTokenProvider = createMachineTokenProvider({
+  getConfig: () => ({
+    coreAuthUrl: config.coreAuthUrl,
+    coreApiUrl: config.coreApiUrl,
+    clientId: config.oauthClientId,
+    clientSecret: config.oauthClientSecret,
+  }),
+  scope: CORE_EMPLOYEES_SYNC_SCOPE,
+});
+
+/** Klient Core do zmian kadrowych (`createHrEmployee`, `updateHrEmployee`, ADR-0106). */
+export function getEmployeesSyncCoreClient(): CoreClient {
+  return createCoreClient({
+    baseUrl: config.coreApiUrl,
+    getAccessToken: () => employeesSyncTokenProvider.getAccessToken(),
+    retry: coreRetryOption,
+  });
+}
 
 /**
  * Domyślna polityka ponawiania żądań do Core API przy chwilowych błędach sieci, 429 oraz 502/503/504.
@@ -64,6 +84,7 @@ export function getMachineCoreClient(): CoreClient {
 /** Czyści pamięć podręczną tokenu maszynowego (używane głównie w testach). */
 export function resetMachineCoreTokenCache(): void {
   machineTokenProvider.clear();
+  employeesSyncTokenProvider.clear();
 }
 
 /**

@@ -484,7 +484,7 @@ describe("publikacja zdarzeń nieobecności do Core (K-05, ADR-0105)", () => {
       });
     });
 
-    const summary = await createAbsenceOutboxRunner().runOnce();
+    const summary = await createAbsenceOutboxRunner({ organizationId: acme.id }).runOnce();
     expect(summary).toMatchObject({ batches: 1, fetched: 3, published: 3, failed: [] });
 
     expect(fakeCore.publishedEvents()).toEqual([
@@ -585,6 +585,7 @@ describe("publikacja zdarzeń nieobecności do Core (K-05, ADR-0105)", () => {
 
     // Przed upływem backoffu wiersz nie jest jeszcze pobierany
     const beforeBackoff = await createAbsenceOutboxRunner({
+      organizationId: acme.id,
       now: () => new Date(afterFailure.nextAttemptAt.getTime() - 10),
     }).runOnce();
     expect(beforeBackoff).toMatchObject({ fetched: 0, published: 0 });
@@ -592,6 +593,7 @@ describe("publikacja zdarzeń nieobecności do Core (K-05, ADR-0105)", () => {
 
     // Po upływie backoffu ponowienie dostarcza zdarzenie do Core i zapisuje publishedAt
     const afterBackoff = await createAbsenceOutboxRunner({
+      organizationId: acme.id,
       now: () => new Date(afterFailure.nextAttemptAt.getTime() + 10),
     }).runOnce();
     expect(afterBackoff).toMatchObject({ batches: 1, fetched: 1, published: 1, failed: [] });
@@ -639,6 +641,7 @@ describe("publikacja zdarzeń nieobecności do Core (K-05, ADR-0105)", () => {
 
     const permanentLogs: string[] = [];
     const conflictRun = await createAbsenceOutboxRunner({
+      organizationId: acme.id,
       logPermanentError: (msg) => permanentLogs.push(msg),
     }).runOnce();
     expect(conflictRun).toMatchObject({
@@ -664,7 +667,7 @@ describe("publikacja zdarzeń nieobecności do Core (K-05, ADR-0105)", () => {
     expect(permanentLogs[0]).not.toContain(anna.employeeId);
 
     // Kolejny przebieg nie ponawia trwale błędnego wiersza
-    const afterConflict = await createAbsenceOutboxRunner().runOnce();
+    const afterConflict = await createAbsenceOutboxRunner({ organizationId: acme.id }).runOnce();
     expect(afterConflict).toMatchObject({ batches: 0, fetched: 0, published: 0 });
   });
 
@@ -693,6 +696,7 @@ describe("publikacja zdarzeń nieobecności do Core (K-05, ADR-0105)", () => {
 
     fakeCore.resetCalls();
     const summary = await createAbsenceOutboxRunner({
+      organizationId: acme.id,
       now: () => new Date(baseTime + 60_000),
     }).runOnce();
 
