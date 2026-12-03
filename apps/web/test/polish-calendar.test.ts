@@ -18,7 +18,7 @@ describe("polskie dni ustawowo wolne", () => {
 describe("dni pracy z wymiaru pracy", () => {
   it("pomija weekend i święta w tygodniu, a wylicza święta, które wypadły w dni pracy", () => {
     // 21–31 grudnia 2026: Wigilia (czwartek) i Boże Narodzenie (piątek) wolne, 26 grudnia to sobota
-    expect(countWorkingDays("2026-12-21", "2026-12-31", null)).toEqual({
+    expect(countWorkingDays("2026-12-21", "2026-12-31", null, polishHolidays(2026))).toEqual({
       workingDays: 7,
       holidays: ["2026-12-24", "2026-12-25"],
     });
@@ -27,12 +27,21 @@ describe("dni pracy z wymiaru pracy", () => {
   it("korzysta z wymiaru pracy z Core (np. 3 dni w tygodniu), a pusty wymiar zastępuje poniedziałkiem–piątkiem", () => {
     const partTime = { "1": 480, "2": 480, "3": 240 };
     // 4–10 stycznia 2027: Trzech Króli wypada w środę
-    expect(countWorkingDays("2027-01-04", "2027-01-10", partTime)).toEqual({
+    expect(countWorkingDays("2027-01-04", "2027-01-10", partTime, polishHolidays(2027))).toEqual({
       workingDays: 2,
       holidays: ["2027-01-06"],
     });
-    expect(countWorkingDays("2027-01-04", "2027-01-10", { "1": 0, "6": 0 }).workingDays).toBe(4);
-    expect(countWorkingDays("2027-01-09", "2027-01-10", null).workingDays).toBe(0);
+    expect(countWorkingDays("2027-01-04", "2027-01-10", { "1": 0, "6": 0 }, polishHolidays(2027)).workingDays).toBe(4);
+    expect(countWorkingDays("2027-01-09", "2027-01-10", null, polishHolidays(2027)).workingDays).toBe(0);
+  });
+
+  it("nie liczy dnia wolnego firmy z kalendarza Core (ADR-0107)", () => {
+    // 15 sierpnia 2026 to sobota, Acme daje wolny piątek 14 sierpnia: urlop 10–14 sierpnia to 4 dni, nie 5
+    const daysOff = new Set([...polishHolidays(2026), "2026-08-14"]);
+    expect(countWorkingDays("2026-08-10", "2026-08-14", null, daysOff)).toEqual({
+      workingDays: 4,
+      holidays: ["2026-08-14"],
+    });
   });
 });
 

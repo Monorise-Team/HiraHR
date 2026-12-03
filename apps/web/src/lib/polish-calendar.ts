@@ -88,10 +88,16 @@ export interface WorkingDaysResult {
 }
 
 /**
- * Dni pracy między datami włącznie: dzień z wymiarem pracy większym od zera i niebędący świętem.
+ * Dni pracy między datami włącznie: dzień z wymiarem pracy większym od zera i niebędący dniem wolnym firmy
+ * (święta ustawowe i dni wolne firmy z kalendarza Core, ADR-0107).
  * Okres najwyżej 400 dni (wniosek o urlop jest roczny), dłuższy daje błąd.
  */
-export function countWorkingDays(from: string, to: string, schedule: WeeklySchedule | null): WorkingDaysResult {
+export function countWorkingDays(
+  from: string,
+  to: string,
+  schedule: WeeklySchedule | null,
+  daysOff: ReadonlySet<string>,
+): WorkingDaysResult {
   const plan =
     schedule && Object.values(schedule).some((minutes) => (minutes ?? 0) > 0) ? schedule : DEFAULT_WEEKLY_SCHEDULE;
   const start = utcDate(from);
@@ -104,7 +110,7 @@ export function countWorkingDays(from: string, to: string, schedule: WeeklySched
   for (let offset = 0; offset <= span; offset++) {
     const day = addDays(from, offset);
     if ((plan[isoWeekday(day)] ?? 0) <= 0) continue;
-    if (polishHolidays(Number(day.slice(0, 4))).has(day)) {
+    if (daysOff.has(day)) {
       holidays.push(day);
       continue;
     }

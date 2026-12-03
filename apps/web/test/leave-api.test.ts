@@ -39,6 +39,7 @@ import {
   CORE_PERMISSIONS_READ_SCOPE,
   CORE_PERMISSIONS_REGISTER_SCOPE,
 } from "@/server/core-machine";
+import { invalidateCompanyCalendarCache } from "@/server/company-calendar";
 import { getDb } from "@/server/db";
 import { generateKeyEntry } from "@/server/field-encryption";
 import { HIRAHR_LEAVE_NOTIFICATION_CATEGORY } from "@/server/leave-notifications";
@@ -199,6 +200,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   fakeCore.reset();
+  invalidateCompanyCalendarCache();
   schedules.clear();
   capturedNotifications = [];
   notificationFault = null;
@@ -560,6 +562,24 @@ describe("kalendarz zespołu i dni pracy", () => {
       1,
     );
     expect((await calendarFor(ewa, `${YEAR}-07-01`, `${YEAR}-09-30`)).status).toBe(422);
+  });
+
+  it("liczy dni pracy z kalendarza Core: dzień wolny firmy nie jest dniem pracy, a bez kalendarza jest 503", async () => {
+    // ADR-0107: 15 sierpnia 2026 to sobota, Acme daje wolny piątek 14 sierpnia
+    acme.addDayOff({ date: "2026-08-14", name: "Dzień wolny za 15 sierpnia" });
+    const august = await call(workingDaysRoute.GET, "/leave/working-days?from=2026-08-10&to=2026-08-14", {
+      token: await tokenFor(anna),
+    });
+    expect(august.status).toBe(200);
+    expect(august.body.data).toEqual({ workingDays: 4, holidays: ["2026-08-14"] });
+
+    // Kalendarz nieosiągalny: nie zgadujemy, tylko prosimy o ponowienie
+    invalidateCompanyCalendarCache();
+    fakeCore.failNext("directoryCalendar", { status: 503 });
+    const down = await call(workingDaysRoute.GET, "/leave/working-days?from=2026-09-07&to=2026-09-11", {
+      token: await tokenFor(anna),
+    });
+    expect(down.status).toBe(503);
   });
 
   it("podgląd dni pracy korzysta z wymiaru pracy z Core i polskich świąt", async () => {

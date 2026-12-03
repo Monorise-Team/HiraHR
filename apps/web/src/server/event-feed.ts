@@ -13,6 +13,7 @@ import { config } from "./config";
 import { getMachineCoreClient } from "./core";
 import { getDb } from "./db";
 import { invalidatePermissionCache } from "./permissions";
+import { invalidateCompanyCalendarCache } from "./company-calendar";
 
 const CORE_EVENT_CONSUMER_NAME = "hirahr";
 const CORE_FEED_CURSOR_ID = "core";
@@ -71,6 +72,12 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
       },
     },
     handlers: {
+      // Kalendarz dni wolnych firmy się zmienił (ADR-0107): następne liczenie urlopu pobierze go z Core
+      "organization.calendar.updated": async (event) => {
+        if (event.organizationId) {
+          invalidateCompanyCalendarCache({ organizationId: event.organizationId, year: event.data.year });
+        }
+      },
       "organization.permissions.changed": async (event) => {
         invalidatePermissionCache({
           organizationId: event.organizationId ?? undefined,
