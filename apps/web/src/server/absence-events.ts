@@ -93,6 +93,11 @@ export interface AbsenceOutboxRunnerOptions extends OutboxBackoffOptions {
   readonly now?: () => Date;
   readonly warn?: (message: string) => void;
   readonly logPermanentError?: (message: string) => void;
+  /**
+   * Tylko wiersze tej firmy. Wysyłka zaraz po zapisie dotyczy firmy, której zmiana właśnie się zatwierdziła;
+   * pełne opróżnianie outboxu (wszystkie firmy) zostaje cyklicznemu ponawianiu.
+   */
+  readonly organizationId?: string;
 }
 
 export interface OutboxDrainSummary {
@@ -302,6 +307,7 @@ export function createAbsenceOutboxRunner(options: AbsenceOutboxRunnerOptions = 
   const getNow = options.now ?? (() => new Date());
   const warn = options.warn ?? ((message: string) => console.warn(message));
   const logPermanentError = options.logPermanentError ?? ((message: string) => console.error(message));
+  const organizationFilter = options.organizationId ?? null;
 
   const attemptsById = new Map<string, number>();
 
@@ -389,6 +395,7 @@ export function createAbsenceOutboxRunner(options: AbsenceOutboxRunnerOptions = 
           WHERE o."published_at" IS NULL
             AND o."failed_at" IS NULL
             AND o."next_attempt_at" <= ${now}
+            AND (${organizationFilter}::uuid IS NULL OR o."organization_id" = ${organizationFilter}::uuid)
             AND NOT EXISTS (
               SELECT 1
               FROM "public"."outbox_events" prior
@@ -557,7 +564,8 @@ export function resetAbsenceOutboxRunnerForTests(): void {
 }
 
 /**
- * Wysyła oczekujące zdarzenia z `outbox_events` w trybie best-effort zaraz po zatwierdzeniu transakcji.
+ * Wysyła oczekujące zdarzenia z `outbox_events` w trybie best-effort zaraz po zatwierdzeniu transakcji
+ * (z `organizationId` tylko zdarzenia tej firmy).
  * Nigdy nie rzuca wyjątku, więc przejściowa niedostępność Core nie przerywa odpowiedzi HTTP użytkownika.
  */
 export async function flushAbsenceOutbox(options?: AbsenceOutboxRunnerOptions): Promise<void> {

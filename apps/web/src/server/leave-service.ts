@@ -507,7 +507,7 @@ export async function createLeaveRequest(caller: Caller, raw: unknown): Promise<
     return { row: created, emitted: event !== null };
   });
   if (emitted) {
-    await flushAbsenceOutbox();
+    await flushAbsenceOutbox({ organizationId: caller.organizationId });
   }
   if (status === "PENDING") {
     await notifyLeaveRequested({
@@ -598,7 +598,7 @@ export async function decideLeaveRequest(caller: Caller, requestId: string, raw:
     return { updated: nextRow, emitted: event !== null };
   });
   if (emitted) {
-    await flushAbsenceOutbox();
+    await flushAbsenceOutbox({ organizationId: caller.organizationId });
   }
   await notifyLeaveDecided({
     organizationId: caller.organizationId,
@@ -653,7 +653,7 @@ export async function cancelLeaveRequest(caller: Caller, requestId: string): Pro
     return { updated: nextRow, emitted: event !== null };
   });
   if (emitted) {
-    await flushAbsenceOutbox();
+    await flushAbsenceOutbox({ organizationId: caller.organizationId });
   }
   await notifyLeaveCancelled({
     organizationId: caller.organizationId,
