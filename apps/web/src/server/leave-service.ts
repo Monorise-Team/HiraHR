@@ -23,6 +23,7 @@ import {
 } from "@hirahr/contracts";
 import { uuidv7, withUser, type Tx } from "@hirahr/db";
 import { ApiFailure } from "./api";
+import { flushAbsenceOutbox, recordAbsenceTransition, type AbsenceEventState } from "./absence-events";
 import type { Caller } from "./auth";
 import { getOrganizationDirectory, type DirectoryPerson, type OrganizationDirectory } from "./core-directory";
 import { getDb } from "./db";
@@ -155,6 +156,20 @@ const requestSelect = {
   decidedAt: true,
   createdAt: true,
 } as const;
+
+function toAbsenceEventState(
+  organizationId: string,
+  row: Pick<LeaveRequestRow, "id" | "employeeId" | "startDate" | "endDate" | "status">,
+): AbsenceEventState {
+  return {
+    id: row.id,
+    organizationId,
+    employeeId: row.employeeId,
+    startDate: toIsoDate(row.startDate)!,
+    endDate: toIsoDate(row.endDate)!,
+    effective: row.status === "APPROVED",
+  };
+}
 
 function canCancel(
   row: Pick<LeaveRequestRow, "status" | "startDate" | "requestedByAccountId">,
@@ -454,7 +469,7 @@ export async function createLeaveRequest(caller: Caller, raw: unknown): Promise<
   const end = fromIsoDate(input.endDate);
   const id = uuidv7();
   const now = new Date();
-  const row = await withUser(getDb(), caller, async (tx) => {
+  const { row, emitted } = await withUser(getDb(), caller, async (tx) => {
     await lockPerson(tx, caller, employeeId);
     const overlap = await tx.leaveRequest.findFirst({
       where: { employeeId, status: { in: ACTIVE_STATUSES }, startDate: { lte: end }, endDate: { gte: start } },
@@ -462,8 +477,9 @@ export async function createLeaveRequest(caller: Caller, raw: unknown): Promise<
     });
     if (overlap) throw new ApiFailure(409, "CONFLICT", OVERLAP_MESSAGE);
     await assertPoolAvailable(tx, caller, employeeId, input.type, Number(input.startDate.slice(0, 4)), workingDays);
+    let created: LeaveRequestRow;
     try {
-      return await tx.leaveRequest.create({
+      created = await tx.leaveRequest.create({
         data: {
           id,
           organizationId: caller.organizationId,
@@ -483,7 +499,16 @@ export async function createLeaveRequest(caller: Caller, raw: unknown): Promise<
       if (isOverlapViolation(error)) throw new ApiFailure(409, "CONFLICT", OVERLAP_MESSAGE);
       throw error;
     }
+    const event = await recordAbsenceTransition(tx, {
+      previous: null,
+      next: toAbsenceEventState(caller.organizationId, created),
+      occurredAt: now,
+    });
+    return { row: created, emitted: event !== null };
   });
+  if (emitted) {
+    await flushAbsenceOutbox();
+  }
   if (status === "PENDING") {
     await notifyLeaveRequested({
       organizationId: caller.organizationId,
@@ -545,7 +570,8 @@ export async function decideLeaveRequest(caller: Caller, requestId: string, raw:
     throw new ApiFailure(403, "PERMISSION_DENIED", "Brak uprawnienia do rozpatrzenia tego wniosku");
   }
   const input = DecideLeaveRequestInput.parse(raw);
-  const updated = await withUser(getDb(), caller, async (tx) => {
+  const decidedAt = new Date();
+  const { updated, emitted } = await withUser(getDb(), caller, async (tx) => {
     await lockPerson(tx, caller, row.employeeId);
     if (input.decision === "APPROVE") {
       // Kadry mogły w międzyczasie zmniejszyć saldo: oczekujący wniosek jest już w nim policzony.
@@ -557,14 +583,23 @@ export async function decideLeaveRequest(caller: Caller, requestId: string, raw:
         status: input.decision === "APPROVE" ? "APPROVED" : "REJECTED",
         decisionNote: input.note || null,
         decidedByAccountId: caller.accountId,
-        decidedAt: new Date(),
+        decidedAt,
       },
     });
     if (result.count === 0) {
       throw new ApiFailure(409, "CONFLICT", "Wniosek został już rozpatrzony albo wycofany");
     }
-    return tx.leaveRequest.findUniqueOrThrow({ where: { id: requestId }, select: requestSelect });
+    const nextRow = await tx.leaveRequest.findUniqueOrThrow({ where: { id: requestId }, select: requestSelect });
+    const event = await recordAbsenceTransition(tx, {
+      previous: toAbsenceEventState(caller.organizationId, row),
+      next: toAbsenceEventState(caller.organizationId, nextRow),
+      occurredAt: decidedAt,
+    });
+    return { updated: nextRow, emitted: event !== null };
   });
+  if (emitted) {
+    await flushAbsenceOutbox();
+  }
   await notifyLeaveDecided({
     organizationId: caller.organizationId,
     request: {
@@ -601,7 +636,8 @@ export async function cancelLeaveRequest(caller: Caller, requestId: string): Pro
         : "Rozpoczętego urlopu nie można wycofać samodzielnie; skontaktuj się z kadrami";
     throw new ApiFailure(403, "PERMISSION_DENIED", message);
   }
-  const updated = await withUser(getDb(), caller, async (tx) => {
+  const { updated, emitted } = await withUser(getDb(), caller, async (tx) => {
+    await lockPerson(tx, caller, row.employeeId);
     const result = await tx.leaveRequest.updateMany({
       where: { id: requestId, status: row.status },
       data: { status: "CANCELLED" },
@@ -609,8 +645,16 @@ export async function cancelLeaveRequest(caller: Caller, requestId: string): Pro
     if (result.count === 0) {
       throw new ApiFailure(409, "CONFLICT", "Wniosek został w międzyczasie zmieniony; odśwież widok");
     }
-    return tx.leaveRequest.findUniqueOrThrow({ where: { id: requestId }, select: requestSelect });
+    const nextRow = await tx.leaveRequest.findUniqueOrThrow({ where: { id: requestId }, select: requestSelect });
+    const event = await recordAbsenceTransition(tx, {
+      previous: toAbsenceEventState(caller.organizationId, row),
+      next: toAbsenceEventState(caller.organizationId, nextRow),
+    });
+    return { updated: nextRow, emitted: event !== null };
   });
+  if (emitted) {
+    await flushAbsenceOutbox();
+  }
   await notifyLeaveCancelled({
     organizationId: caller.organizationId,
     request: {

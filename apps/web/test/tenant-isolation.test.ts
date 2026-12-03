@@ -119,6 +119,7 @@ describe("Separacja firm w bazie danych (checkTenantIsolation, ADR-0037)", () =>
               resourceVersion: 1,
               payload: { employeeId: uuidv7(), startDate: "2098-12-07", endDate: "2098-12-11" },
               occurredAt: now,
+              publishedAt: now,
               nextAttemptAt: now,
             },
           }),
