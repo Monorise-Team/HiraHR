@@ -26,6 +26,7 @@ import * as documentContent from "@/app/api/v1/documents/[documentId]/content/ro
 import * as documentById from "@/app/api/v1/documents/[documentId]/route";
 import * as documentStorageUsage from "@/app/api/v1/documents/storage-usage/route";
 import * as leaveCalendar from "@/app/api/v1/leave/calendar/route";
+import * as leaveDaysOff from "@/app/api/v1/leave/days-off/route";
 import * as leaveRequestCancel from "@/app/api/v1/leave/requests/[requestId]/cancel/route";
 import * as leaveRequestDecision from "@/app/api/v1/leave/requests/[requestId]/decision/route";
 import * as leaveRequests from "@/app/api/v1/leave/requests/route";
@@ -96,6 +97,7 @@ const ROUTE_HANDLERS: Readonly<Record<string, NextRouteHandler>> = {
   "POST /api/v1/leave/requests/{requestId}/decision": adapt(leaveRequestDecision.POST),
   "POST /api/v1/leave/requests/{requestId}/cancel": adapt(leaveRequestCancel.POST),
   "GET /api/v1/leave/calendar": adapt(leaveCalendar.GET),
+  "GET /api/v1/leave/days-off": adapt(leaveDaysOff.GET),
   "GET /api/v1/leave/working-days": adapt(leaveWorkingDays.GET),
   "GET /api/v1/people/{employeeId}/leave-balance": adapt(personLeaveBalance.GET),
   "PUT /api/v1/people/{employeeId}/leave-entitlements/{year}": adapt(personLeaveEntitlement.PUT),

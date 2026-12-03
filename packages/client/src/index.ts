@@ -7,6 +7,7 @@ import {
   type ApiErrorBody,
   type ApiResponse,
   type CalendarAbsence,
+  type CompanyDaysOff,
   type CreateContractInput,
   type CreateLeaveRequestInput,
   type CreatePositionInput,
@@ -187,6 +188,8 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
       cancel: (requestId: string) => request<LeaveRequest>("POST", `/leave/requests/${segment(requestId)}/cancel`),
       calendar: (query: { from: string; to: string; unitId?: string; limit?: number; cursor?: string }) =>
         requestPage<CalendarAbsence>(`/leave/calendar${queryString(query)}`),
+      /** Dni wolne firmy w roku z kalendarza MonoriseCore (święta ustawowe i dni wolne firmy z nazwami). */
+      daysOff: (year: number) => request<CompanyDaysOff>("GET", `/leave/days-off${queryString({ year })}`),
       workingDays: (query: { from: string; to: string; employeeId?: string }) =>
         request<WorkingDays>("GET", `/leave/working-days${queryString(query)}`),
       balance: (employeeId: string, year?: number) =>

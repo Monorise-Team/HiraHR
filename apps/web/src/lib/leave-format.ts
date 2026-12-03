@@ -29,7 +29,8 @@ function formatPolishDate(value: string): string {
   );
 }
 
-function formatPolishDayAndMonth(value: string): string {
+/** Dzień i miesiąc, np. „14 sierpnia”. */
+export function formatPolishDayAndMonth(value: string): string {
   const date = new Date(`${value}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", timeZone: "UTC" }).format(date);

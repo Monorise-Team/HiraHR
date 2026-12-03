@@ -22,6 +22,7 @@ import { uuidv7, withUser } from "@hirahr/db";
 import { NextRequest } from "next/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calendarRoute from "@/app/api/v1/leave/calendar/route";
+import * as daysOffRoute from "@/app/api/v1/leave/days-off/route";
 import * as cancelRoute from "@/app/api/v1/leave/requests/[requestId]/cancel/route";
 import * as decisionRoute from "@/app/api/v1/leave/requests/[requestId]/decision/route";
 import * as requestsRoute from "@/app/api/v1/leave/requests/route";
@@ -580,6 +581,30 @@ describe("kalendarz zespołu i dni pracy", () => {
       token: await tokenFor(anna),
     });
     expect(down.status).toBe(503);
+  });
+
+  it("dni wolne firmy w roku pochodzą z kalendarza Core z nazwami, a bez kalendarza jest 503", async () => {
+    // ADR-0107: kalendarz zespołu pokazuje wolny piątek 14 sierpnia 2026 w Acme z nazwą
+    acme.addDayOff({ date: "2026-08-14", name: "Dzień wolny za 15 sierpnia" });
+    const token = await tokenFor(anna);
+    const year = await call(daysOffRoute.GET, "/leave/days-off?year=2026", { token });
+    expect(year.status).toBe(200);
+    expect(year.body.data.year).toBe(2026);
+    const days = year.body.data.days as { date: string; kind: string; name: string }[];
+    expect(days).toHaveLength(15);
+    expect(days).toContainEqual({ date: "2026-08-14", kind: "COMPANY_DAY_OFF", name: "Dzień wolny za 15 sierpnia" });
+    expect(days).toContainEqual(expect.objectContaining({ date: "2026-08-15", kind: "STATUTORY" }));
+    expect(days.map((day) => day.date)).toEqual(days.map((day) => day.date).sort());
+    // Bez identyfikatorów z Core: tylko data, rodzaj i nazwa
+    expect(days.every((day) => Object.keys(day).sort().join() === "date,kind,name")).toBe(true);
+
+    expect((await call(daysOffRoute.GET, "/leave/days-off?year=1999", { token })).status).toBe(422);
+    expect((await call(daysOffRoute.GET, "/leave/days-off", { token })).status).toBe(422);
+    expect((await call(daysOffRoute.GET, "/leave/days-off?year=2026")).status).toBe(401);
+
+    invalidateCompanyCalendarCache();
+    fakeCore.failNext("directoryCalendar", { status: 503 });
+    expect((await call(daysOffRoute.GET, "/leave/days-off?year=2027", { token })).status).toBe(503);
   });
 
   it("podgląd dni pracy korzysta z wymiaru pracy z Core i polskich świąt", async () => {

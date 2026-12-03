@@ -1,8 +1,14 @@
 import type { LeaveStatus, LeaveType } from "@hirahr/client";
 import type { BadgeTone } from "@monorise-team/ui";
-import { LEAVE_TYPE_LABELS, formatDays, formatLeavePeriod, formatWorkingDays } from "@/lib/leave-format";
+import {
+  LEAVE_TYPE_LABELS,
+  formatDays,
+  formatLeavePeriod,
+  formatPolishDayAndMonth,
+  formatWorkingDays,
+} from "@/lib/leave-format";
 
-export { LEAVE_TYPE_LABELS, formatDays, formatLeavePeriod, formatWorkingDays };
+export { LEAVE_TYPE_LABELS, formatDays, formatLeavePeriod, formatPolishDayAndMonth, formatWorkingDays };
 
 /** Krótkie podpowiedzi przy wyborze rodzaju we wniosku. */
 export const LEAVE_TYPE_HINTS: Partial<Record<LeaveType, string>> = {

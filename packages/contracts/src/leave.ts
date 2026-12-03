@@ -127,6 +127,25 @@ export const WorkingDays = z.object({
 });
 export type WorkingDays = z.infer<typeof WorkingDays>;
 
+/** Rodzaj dnia wolnego z kalendarza firmy w MonoriseCore (ADR-0107). */
+export const COMPANY_DAY_OFF_KINDS = ["STATUTORY", "COMPANY_DAY_OFF"] as const;
+export const CompanyDayOffKind = z.enum(COMPANY_DAY_OFF_KINDS);
+export type CompanyDayOffKind = z.infer<typeof CompanyDayOffKind>;
+
+/** Dzień wolny firmy: święto ustawowe albo dzień wolny wyznaczony przez firmę, np. „Dzień wolny za 15 sierpnia”. */
+export const CompanyDayOff = z.object({
+  date: IsoDate,
+  kind: CompanyDayOffKind,
+  name: z.string(),
+});
+export type CompanyDayOff = z.infer<typeof CompanyDayOff>;
+
+export const CompanyDaysOff = z.object({
+  year: z.number().int(),
+  days: z.array(CompanyDayOff),
+});
+export type CompanyDaysOff = z.infer<typeof CompanyDaysOff>;
+
 // ── Żądania ────────────────────────────────────────────────────────────────
 
 export const CreateLeaveRequestInput = z
@@ -225,6 +244,11 @@ export const WorkingDaysQuery = z
     }
   });
 export type WorkingDaysQuery = z.input<typeof WorkingDaysQuery>;
+
+export const CompanyDaysOffQuery = z.object({
+  year: z.coerce.number().int().min(2000).max(2100),
+});
+export type CompanyDaysOffQuery = z.input<typeof CompanyDaysOffQuery>;
 
 export const LeaveBalanceQuery = z.object({
   year: z.coerce.number().int().min(2000).max(2100).optional(),
