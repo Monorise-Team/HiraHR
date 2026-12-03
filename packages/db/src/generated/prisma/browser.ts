@@ -76,6 +76,11 @@ export type EmployeeDocument = Prisma.EmployeeDocumentModel
  */
 export type DocumentAccessLog = Prisma.DocumentAccessLogModel
 /**
+ * Model CoreEmployeeSync
+ * Zadanie wysłania stanu kadrowego pracownika do Core (K-06, ADR-0106): stanowisko, grafik z etatu, status.
+ */
+export type CoreEmployeeSync = Prisma.CoreEmployeeSyncModel
+/**
  * Model OutboxEvent
  * Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
  * Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.
