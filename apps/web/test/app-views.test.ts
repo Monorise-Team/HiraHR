@@ -12,6 +12,7 @@ const NO_PERMISSIONS: Capabilities = {
   hasProductAccess: false,
   readEmployees: false,
   updateEmployees: false,
+  hireEmployees: false,
   readSensitive: false,
   updateSensitive: false,
   requestLeave: false,

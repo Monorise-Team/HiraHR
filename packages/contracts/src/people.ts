@@ -315,6 +315,28 @@ export const UpdateProfileInput = z
   .refine((value) => Object.keys(value).length > 0, "Podaj co najmniej jedno pole do zmiany");
 export type UpdateProfileInput = z.input<typeof UpdateProfileInput>;
 
+/**
+ * Zatrudnienie nowej osoby z HiraHR (K-06, ADR-0106): HiraHR zakłada pracownika w Core (bez konta).
+ * Służbowy e-mail musi być w zweryfikowanej domenie firmy (sprawdza Core); zaproszenie wysyła Portal.
+ */
+export const HireEmployeeInput = z
+  .object({
+    firstName: z.string().trim().min(1).max(80),
+    lastName: z.string().trim().min(1).max(80),
+    jobTitle: z.string().trim().min(1).max(120).optional(),
+    workEmail: z.email().max(254).optional(),
+  })
+  .strict();
+export type HireEmployeeInput = z.input<typeof HireEmployeeInput>;
+
+/** Osoba założona w Core przez HiraHR. */
+export const HiredEmployee = z.object({
+  employeeId: z.uuid(),
+  firstName: z.string(),
+  lastName: z.string(),
+});
+export type HiredEmployee = z.infer<typeof HiredEmployee>;
+
 /** Zmiana danych wrażliwych; pominięte pole zostaje bez zmian, `null` usuwa wartość. */
 export const UpdateSensitiveInput = z
   .object({

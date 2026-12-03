@@ -5,6 +5,7 @@ import {
   CreateContractInput,
   CursorQuery,
   HIRAHR_PERMISSIONS,
+  HireEmployeeInput,
   PeopleListQuery,
   Salary,
   UpdateContractInput,
@@ -14,6 +15,7 @@ import {
   type ContractType,
   type EmergencyContact,
   type EmploymentContract,
+  type HiredEmployee,
   type PaginatedResult,
   type PersonCard,
   type PersonListItem,
@@ -25,7 +27,9 @@ import {
 import { Prisma, uuidv7, withUser, type Tx } from "@hirahr/db";
 import { ApiFailure } from "./api";
 import type { Caller } from "./auth";
-import { getOrganizationDirectory, listUnits as listCoreUnits } from "./core-directory";
+import { CoreApiError } from "@monorise-team/sdk";
+import { getEmployeesSyncCoreClient } from "./core";
+import { getOrganizationDirectory, invalidateDirectoryCache, listUnits as listCoreUnits } from "./core-directory";
 import { getDb } from "./db";
 import { decryptField, encryptField } from "./field-encryption";
 import {
@@ -36,7 +40,7 @@ import {
   type PersonContext,
 } from "./people-access";
 import { pageByOffset } from "./pagination";
-import { assertProductAccess, getPermissionSnapshot } from "./permissions";
+import { assertProductAccess, canOrganizationWide, getPermissionSnapshot } from "./permissions";
 import { flushCoreEmployeeSync, scheduleCoreEmployeeSync } from "./core-employee-sync";
 
 // ── Pomocnicze ──────────────────────────────────────────────────────────────
@@ -649,3 +653,39 @@ export async function listUnits(caller: Caller, searchParams: URLSearchParams): 
 }
 
 export { PERSON_NOT_FOUND_MESSAGE };
+
+/**
+ * Zatrudnienie nowej osoby (K-06, ADR-0106): kadry z `employees.update` w zakresie całej firmy zakładają pracownika
+ * w Core (`createHrEmployee`, zakres `core:employees.sync`). Konto logowania i zaproszenie zostają w Portalu.
+ */
+export async function hireEmployee(caller: Caller, raw: unknown): Promise<HiredEmployee> {
+  const input = HireEmployeeInput.parse(raw);
+  const snapshot = await getPermissionSnapshot(caller);
+  if (!canOrganizationWide(snapshot, HIRAHR_PERMISSIONS.keys["employees.update"])) {
+    throw new ApiFailure(403, "PERMISSION_DENIED", "Nowe osoby zatrudniają kadry z uprawnieniem dla całej firmy");
+  }
+  try {
+    const created = await getEmployeesSyncCoreClient().createHrEmployee({
+      path: { organizationId: caller.organizationId },
+      body: {
+        firstName: input.firstName,
+        lastName: input.lastName,
+        ...(input.jobTitle ? { jobTitle: input.jobTitle } : {}),
+        ...(input.workEmail ? { workEmail: input.workEmail } : {}),
+      },
+    });
+    // Nowa osoba ma się od razu pojawić na liście (katalog z Core jest zapamiętywany)
+    invalidateDirectoryCache(caller.organizationId);
+    return { employeeId: created.id, firstName: created.firstName, lastName: created.lastName };
+  } catch (error) {
+    if (error instanceof CoreApiError && error.status === 422) {
+      throw new ApiFailure(
+        422,
+        "VALIDATION_FAILED",
+        "Sprawdź dane: służbowy e-mail musi być w zweryfikowanej domenie firmy",
+        [{ field: "workEmail", message: "Adres spoza zweryfikowanej domeny firmy" }],
+      );
+    }
+    throw error;
+  }
+}

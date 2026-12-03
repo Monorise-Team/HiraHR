@@ -104,6 +104,8 @@ export const Capabilities = z.object({
   hasProductAccess: z.boolean(),
   readEmployees: z.boolean(),
   updateEmployees: z.boolean(),
+  /** Zatrudnianie nowych osób (K-06): `employees.update` w zakresie całej firmy. */
+  hireEmployees: z.boolean(),
   readSensitive: z.boolean(),
   updateSensitive: z.boolean(),
   requestLeave: z.boolean(),

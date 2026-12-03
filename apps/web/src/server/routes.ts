@@ -24,6 +24,8 @@ import {
   LeaveStatus,
   Me,
   PersonCard,
+  HireEmployeeInput,
+  HiredEmployee,
   PersonListItem,
   Position,
   SensitiveAccessLogEntry,
@@ -276,6 +278,27 @@ export const ROUTES = {
     dataSchema: z.array(PersonListItem),
     responseSchemaName: "PersonListResponse",
     responseDescription: "Strona listy ludzi.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  hireEmployee: {
+    method: "POST",
+    path: `${API_PREFIX}/people`,
+    operationId: "hireEmployee",
+    tag: "People",
+    summary: "Zatrudnienie nowej osoby",
+    description:
+      "Wymaga `hirahr.employees.update` w zakresie całej firmy. Zakłada pracownika w MonoriseCore (bez konta, " +
+      "ADR-0106); służbowy e-mail musi być w zweryfikowanej domenie firmy (`422`). Zaproszenie wysyła Portal. " +
+      "Przy awarii Core `503`.",
+    auth: "user",
+    successStatus: 201,
+    envelope: true,
+    requestBodySchemaName: "HireEmployeeInput",
+    requestBodySchema: HireEmployeeInput,
+    dataSchemaName: "HiredEmployee",
+    dataSchema: HiredEmployee,
+    responseSchemaName: "HiredEmployeeResponse",
+    responseDescription: "Osoba założona w MonoriseCore.",
     errors: { 401: AUTH_401, 403: ACCESS_403, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
   },
   getPerson: {

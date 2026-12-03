@@ -211,7 +211,7 @@ function HiraHRContent() {
       />
     );
   } else if (activeView === "people" && capabilities.readEmployees) {
-    content = <PeopleView key={refreshKey} client={client} units={units} />;
+    content = <PeopleView key={refreshKey} client={client} units={units} canHire={capabilities.hireEmployees} />;
   } else if (activeView === "positions" && capabilities.manageSettings) {
     content = <PositionsView key={refreshKey} client={client} />;
   } else if (activeView === "leave") {
