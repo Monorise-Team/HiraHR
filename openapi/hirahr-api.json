@@ -1754,7 +1754,7 @@
         ],
         "operationId": "hireEmployee",
         "summary": "Zatrudnienie nowej osoby",
-        "description": "Wymaga `hirahr.employees.update` w zakresie całej firmy. Zakłada pracownika w MonoriseCore (bez konta, ADR-0106); służbowy e-mail musi być w zweryfikowanej domenie firmy (`422`). Zaproszenie wysyła Portal. Przy awarii Core `503`.",
+        "description": "Wymaga `hirahr.employees.update` w zakresie całej firmy. Zakłada pracownika w MonoriseCore (bez konta, ADR-0106); służbowy e-mail musi być w zweryfikowanej domenie firmy (`422`) i nie może go mieć inna osoba w firmie (`409`). Zaproszenie wysyła Portal. Przy awarii Core `503`.",
         "security": [
           {
             "bearerAuth": []
@@ -1796,6 +1796,16 @@
           },
           "403": {
             "description": "Brak dostępu do produktu albo brak uprawnienia (PRODUCT_ACCESS_REQUIRED, PERMISSION_DENIED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflikt stanu zasobu lub przekroczony limit miejsca firmy (CONFLICT).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3368,7 +3378,7 @@
         ],
         "operationId": "updatePosition",
         "summary": "Zmiana albo archiwizacja stanowiska",
-        "description": "Wymaga `hirahr.settings.manage`.",
+        "description": "Wymaga `hirahr.settings.manage`. Nowa nazwa trafia do MonoriseCore jako stanowisko osób z bieżącą umową na tym stanowisku (ADR-0106); gdy Core nie odpowiada, zmiana i tak się zapisuje, a wysyłka czeka na ponowienie.",
         "security": [
           {
             "bearerAuth": []

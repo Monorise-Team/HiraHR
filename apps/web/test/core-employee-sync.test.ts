@@ -5,12 +5,13 @@
  * Wymaga uruchomionej bazy testowej PostgreSQL (`pnpm db:up && pnpm db:migrate`).
  */
 import { uuidv7, withOrganizationSystem } from "@hirahr/db";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   computeCoreEmployeeChanges,
   nextContractBoundary,
   runCoreEmployeeSync,
   scheduleCoreEmployeeSync,
+  scheduleCoreEmployeeSyncForPosition,
   scheduleFromFte,
   type ContractForSync,
 } from "@/server/core-employee-sync";
@@ -156,5 +157,94 @@ describe("zadania synchronizacji na bazie (K-06)", () => {
       body: { status: "FORMER" },
     });
     expect(await job()).toBeNull();
+  });
+});
+
+describe("zmiana nazwy stanowiska (K-06)", () => {
+  const organizationId = uuidv7();
+  const positionId = uuidv7();
+  const otherPositionId = uuidv7();
+  const accountId = uuidv7();
+  const current = uuidv7();
+  const withAnnex = uuidv7();
+  const ended = uuidv7();
+  const future = uuidv7();
+  const elsewhere = uuidv7();
+  const day = (value: Date) => value.toISOString().slice(0, 10);
+
+  beforeAll(async () => {
+    await withOrganizationSystem(getDb(), organizationId, async (tx) => {
+      await tx.position.create({ data: { id: positionId, organizationId, name: "Magazynier" } });
+      await tx.position.create({ data: { id: otherPositionId, organizationId, name: "Kierowca" } });
+      const contract = (employeeId: string, position: string, startDate: string, endDate: string | null) =>
+        tx.employmentContract.create({
+          data: {
+            id: uuidv7(),
+            organizationId,
+            employeeId,
+            type: "INDEFINITE",
+            startDate: new Date(`${startDate}T00:00:00.000Z`),
+            endDate: endDate ? new Date(`${endDate}T00:00:00.000Z`) : null,
+            fteNumerator: 1,
+            fteDenominator: 1,
+            positionId: position,
+            createdByAccountId: accountId,
+          },
+        });
+      await contract(current, positionId, "2026-01-01", null);
+      await contract(withAnnex, positionId, "2026-01-01", "2026-12-31");
+      await contract(withAnnex, positionId, "2027-01-01", null);
+      await contract(ended, positionId, "2025-01-01", "2026-11-30");
+      await contract(future, positionId, "2027-02-01", null);
+      await contract(elsewhere, otherPositionId, "2026-01-01", null);
+      // Osoba z aneksem ma już zadanie na 1 stycznia po nieudanych próbach
+      await tx.coreEmployeeSync.create({
+        data: {
+          organizationId,
+          employeeId: withAnnex,
+          nextRunOn: new Date("2027-01-01T00:00:00.000Z"),
+          attempts: 3,
+          lastError: "CoreApiError 503",
+        },
+      });
+    });
+  });
+
+  afterAll(async () => {
+    await withOrganizationSystem(getDb(), organizationId, async (tx) => {
+      await tx.coreEmployeeSync.deleteMany({});
+      await tx.employmentContract.deleteMany({});
+    });
+  });
+
+  it("planuje od dziś tylko osoby z bieżącą umową na tym stanowisku, także przesuwając zadanie na aneks", async () => {
+    const scheduled = await withOrganizationSystem(getDb(), organizationId, (tx) =>
+      scheduleCoreEmployeeSyncForPosition(tx, organizationId, positionId, "2026-12-06"),
+    );
+    expect(scheduled).toBe(2);
+
+    const jobs = await withOrganizationSystem(getDb(), organizationId, (tx) => tx.coreEmployeeSync.findMany({}));
+    expect(
+      jobs
+        .map((job) => ({
+          employeeId: job.employeeId,
+          nextRunOn: day(job.nextRunOn),
+          attempts: job.attempts,
+          lastError: job.lastError,
+        }))
+        .sort((a, b) => a.employeeId.localeCompare(b.employeeId)),
+    ).toEqual(
+      [current, withAnnex]
+        .sort()
+        .map((employeeId) => ({ employeeId, nextRunOn: "2026-12-06", attempts: 0, lastError: null })),
+    );
+  });
+
+  it("stanowisko bez bieżących umów niczego nie planuje", async () => {
+    const unused = uuidv7();
+    const scheduled = await withOrganizationSystem(getDb(), organizationId, (tx) =>
+      scheduleCoreEmployeeSyncForPosition(tx, organizationId, unused, "2026-12-06"),
+    );
+    expect(scheduled).toBe(0);
   });
 });

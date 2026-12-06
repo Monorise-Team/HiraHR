@@ -110,6 +110,36 @@ export async function scheduleCoreEmployeeSync(
   });
 }
 
+/**
+ * Po zmianie nazwy stanowiska (w transakcji zmiany): synchronizacja od dziś wszystkich osób z bieżącą umową na tym
+ * stanowisku. Dwa zapytania niezależnie od liczby osób; zadanie z przyszłą datą (np. aneks) przesuwa się na dziś,
+ * a po wysyłce wraca na swoją datę. Zwraca liczbę osób.
+ */
+export async function scheduleCoreEmployeeSyncForPosition(
+  tx: Tx,
+  organizationId: string,
+  positionId: string,
+  today: string = todayInPoland(),
+): Promise<number> {
+  const day = toDate(today);
+  const rows = await tx.employmentContract.findMany({
+    where: { positionId, startDate: { lte: day }, OR: [{ endDate: null }, { endDate: { gte: day } }] },
+    select: { employeeId: true },
+    distinct: ["employeeId"],
+  });
+  const employeeIds = rows.map((row) => row.employeeId);
+  if (employeeIds.length === 0) return 0;
+  await tx.coreEmployeeSync.updateMany({
+    where: { employeeId: { in: employeeIds } },
+    data: { nextRunOn: day, attempts: 0, lastError: null },
+  });
+  await tx.coreEmployeeSync.createMany({
+    data: employeeIds.map((employeeId) => ({ organizationId, employeeId, nextRunOn: day })),
+    skipDuplicates: true,
+  });
+  return employeeIds.length;
+}
+
 export interface CoreEmployeeSyncOptions {
   readonly db?: PrismaClient;
   readonly core?: Pick<CoreClient, "updateHrEmployee">;
