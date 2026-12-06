@@ -10,6 +10,7 @@ import {
 import { Prisma, uuidv7, withUser } from "@hirahr/db";
 import { ApiFailure } from "./api";
 import type { Caller } from "./auth";
+import { flushCoreEmployeeSync, scheduleCoreEmployeeSyncForPosition } from "./core-employee-sync";
 import { getDb } from "./db";
 import { pageByOffset } from "./pagination";
 import { assertPermission, assertProductAccess, getPermissionSnapshot } from "./permissions";
@@ -77,14 +78,21 @@ export async function createPosition(caller: Caller, raw: unknown): Promise<Posi
   }
 }
 
-/** Zmiana nazwy, opisu albo archiwizacja stanowiska (`hirahr.settings.manage`). */
+/**
+ * Zmiana nazwy, opisu albo archiwizacja stanowiska (`hirahr.settings.manage`). Nowa nazwa trafia do Core jako
+ * stanowisko osób z bieżącą umową na tym stanowisku (K-06); opis i archiwizacja niczego w Core nie zmieniają.
+ */
 export async function updatePosition(caller: Caller, positionId: string, raw: unknown): Promise<Position> {
   await assertPermission(caller, HIRAHR_PERMISSIONS.keys["settings.manage"]);
   const input = UpdatePositionInput.parse(raw);
+  let renamedForEmployees = 0;
   try {
     const row = await withUser(getDb(), caller, async (tx) => {
       const existing = await tx.position.findUnique({ where: { id: positionId } });
       if (!existing) throw new ApiFailure(404, "NOT_FOUND", "Nie znaleziono stanowiska");
+      if (input.name !== undefined && input.name !== existing.name) {
+        renamedForEmployees = await scheduleCoreEmployeeSyncForPosition(tx, caller.organizationId, positionId);
+      }
       return tx.position.update({
         where: { id: positionId },
         data: {
@@ -96,6 +104,7 @@ export async function updatePosition(caller: Caller, positionId: string, raw: un
         },
       });
     });
+    if (renamedForEmployees > 0) await flushCoreEmployeeSync(caller.organizationId);
     return toPosition(row);
   } catch (error) {
     if (isUniqueViolation(error)) throw new ApiFailure(409, "CONFLICT", DUPLICATE_NAME_MESSAGE);

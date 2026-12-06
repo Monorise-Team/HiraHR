@@ -289,8 +289,8 @@ export const ROUTES = {
     summary: "Zatrudnienie nowej osoby",
     description:
       "Wymaga `hirahr.employees.update` w zakresie całej firmy. Zakłada pracownika w MonoriseCore (bez konta, " +
-      "ADR-0106); służbowy e-mail musi być w zweryfikowanej domenie firmy (`422`). Zaproszenie wysyła Portal. " +
-      "Przy awarii Core `503`.",
+      "ADR-0106); służbowy e-mail musi być w zweryfikowanej domenie firmy (`422`) i nie może go mieć inna osoba " +
+      "w firmie (`409`). Zaproszenie wysyła Portal. Przy awarii Core `503`.",
     auth: "user",
     successStatus: 201,
     envelope: true,
@@ -300,7 +300,7 @@ export const ROUTES = {
     dataSchema: HiredEmployee,
     responseSchemaName: "HiredEmployeeResponse",
     responseDescription: "Osoba założona w MonoriseCore.",
-    errors: { 401: AUTH_401, 403: ACCESS_403, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+    errors: { 401: AUTH_401, 403: ACCESS_403, 409: CONFLICT, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
   },
   getPerson: {
     method: "GET",
@@ -532,7 +532,9 @@ export const ROUTES = {
     operationId: "updatePosition",
     tag: "Positions",
     summary: "Zmiana albo archiwizacja stanowiska",
-    description: "Wymaga `hirahr.settings.manage`.",
+    description:
+      "Wymaga `hirahr.settings.manage`. Nowa nazwa trafia do MonoriseCore jako stanowisko osób z bieżącą umową " +
+      "na tym stanowisku (ADR-0106); gdy Core nie odpowiada, zmiana i tak się zapisuje, a wysyłka czeka na ponowienie.",
     auth: "user",
     successStatus: 200,
     envelope: true,

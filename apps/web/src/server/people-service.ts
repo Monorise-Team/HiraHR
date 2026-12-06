@@ -686,6 +686,11 @@ export async function hireEmployee(caller: Caller, raw: unknown): Promise<HiredE
         [{ field: "workEmail", message: "Adres spoza zweryfikowanej domeny firmy" }],
       );
     }
+    if (error instanceof CoreApiError && error.status === 409) {
+      throw new ApiFailure(409, "CONFLICT", "Ten służbowy e-mail ma już inna osoba w firmie", [
+        { field: "workEmail", message: "Adres jest już używany w firmie" },
+      ]);
+    }
     throw error;
   }
 }

@@ -1,7 +1,6 @@
 /**
  * Zatrudnienie nowej osoby z HiraHR (K-06, ADR-0106): `POST /api/v1/people` zakłada pracownika w MonoriseCore przez
- * `createHrEmployee` (osobny token z zakresem `core:employees.sync`). Atrapa Core nie obsługuje tej trasy, więc test
- * przechwytuje wywołanie `POST /core/v1/organizations/{organizationId}/hr/employees`.
+ * `createHrEmployee` (osobny token z zakresem `core:employees.sync`), na atrapie Core z trasami `hr/employees`.
  *
  * Firma Acme: Ewa — Kadry w zakresie całej firmy, Kasia — Kadry tylko w oddziale Kraków.
  */
@@ -38,39 +37,17 @@ let fakeCore: FakeCore;
 let acme: FakeOrganizationBuilder;
 let ewa: CreatedEmployeeWithAccount;
 let kasia: CreatedEmployeeWithAccount;
-let hireCalls: { body: unknown; idempotencyKey: string | null; authorization: string | null }[] = [];
-let hireResponse: { status: number; body: unknown } | null = null;
+let hireRequests: { idempotencyKey: string | null; authorization: string | null }[] = [];
 
-function withHireEndpoint(inner: typeof fetch): typeof fetch {
+/** Przepuszcza żądania do atrapy Core i zapamiętuje nagłówki wywołań `hr/employees`. */
+function recordingHireHeaders(inner: typeof fetch): typeof fetch {
   return (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
-    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-    if (method === "POST" && url.pathname === `/core/v1/organizations/${acme.id}/hr/employees`) {
-      const headers = new Headers(init?.headers);
-      hireCalls.push({
-        body: JSON.parse(String(init?.body ?? "null")),
+    if (url.pathname.endsWith("/hr/employees")) {
+      const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+      hireRequests.push({
         idempotencyKey: headers.get("idempotency-key"),
         authorization: headers.get("authorization"),
-      });
-      const response = hireResponse ?? {
-        status: 201,
-        body: {
-          data: {
-            id: "01936f4e-7000-7000-8000-0000000000aa",
-            firstName: "Marta",
-            lastName: "Lis",
-            jobTitle: "Magazynierka",
-            workEmail: null,
-            status: "ACTIVE",
-            accountId: null,
-          },
-          meta: { requestId: "req_hire" },
-          error: null,
-        },
-      };
-      return new Response(JSON.stringify(response.body), {
-        status: response.status,
-        headers: { "content-type": "application/json" },
       });
     }
     return inner(input, init);
@@ -119,8 +96,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   fakeCore.reset();
-  hireCalls = [];
-  hireResponse = null;
+  hireRequests = [];
   setCoreRetryForTests(false);
   invalidatePermissionCache();
   invalidateDirectoryCache();
@@ -139,7 +115,7 @@ beforeEach(() => {
   acme.assignRole({ accountId: ewa.accountId, roleId: hrRole, scope: { type: "ORGANIZATION" } });
   acme.assignRole({ accountId: kasia.accountId, roleId: hrRole, scope: { type: "UNIT", unitId: krakow.id } });
 
-  vi.spyOn(globalThis, "fetch").mockImplementation(withHireEndpoint(fakeCore.fetch as typeof fetch));
+  vi.spyOn(globalThis, "fetch").mockImplementation(recordingHireHeaders(fakeCore.fetch as typeof fetch));
 });
 
 afterEach(() => {
@@ -151,35 +127,52 @@ describe("zatrudnienie nowej osoby (K-06)", () => {
   it("kadry dla całej firmy zakładają pracownika w Core osobnym tokenem i z kluczem idempotencji", async () => {
     const response = await hire(ewa, { firstName: " Marta ", lastName: "Lis", jobTitle: "Magazynierka" });
     expect(response.status, JSON.stringify(response.body)).toBe(201);
-    expect(response.body.data).toEqual({
-      employeeId: "01936f4e-7000-7000-8000-0000000000aa",
+    const employeeId = response.body.data.employeeId as string;
+    expect(response.body.data).toEqual({ employeeId, firstName: "Marta", lastName: "Lis" });
+
+    // Pracownik jest w Core bez konta, z wpisem w dzienniku i zdarzeniem dla innych aplikacji
+    expect(acme.data.employees.get(employeeId)).toMatchObject({
       firstName: "Marta",
       lastName: "Lis",
+      jobTitle: "Magazynierka",
+      workEmail: null,
+      accountId: null,
+      status: "ACTIVE",
     });
-    expect(hireCalls).toHaveLength(1);
-    expect(hireCalls[0]!.body).toEqual({ firstName: "Marta", lastName: "Lis", jobTitle: "Magazynierka" });
-    expect(hireCalls[0]!.idempotencyKey).toBeTruthy();
-    expect(hireCalls[0]!.authorization).toMatch(/^Bearer /);
+    expect(fakeCore.auditEntries()).toEqual([
+      expect.objectContaining({ action: "employee.created", productKey: "hirahr", resourceId: employeeId }),
+    ]);
+    expect(fakeCore.publishedEvents()).toEqual([
+      expect.objectContaining({ type: "organization.employee.created", resourceId: employeeId }),
+    ]);
+    expect(hireRequests).toHaveLength(1);
+    expect(hireRequests[0]!.idempotencyKey).toBeTruthy();
+    expect(hireRequests[0]!.authorization).toMatch(/^Bearer /);
   });
 
   it("kadry tylko dla oddziału nie mogą zatrudniać, a nieprawidłowe dane dają 422 bez wywołania Core", async () => {
     expect((await hire(kasia, { firstName: "Marta", lastName: "Lis" })).status).toBe(403);
     expect((await hire(ewa, { firstName: "", lastName: "Lis" })).status).toBe(422);
     expect((await hire(ewa, { firstName: "Marta", lastName: "Lis", extra: true })).status).toBe(422);
-    expect(hireCalls).toHaveLength(0);
+    expect(fakeCore.calls.createHrEmployee).toBe(0);
   });
 
-  it("e-mail spoza zweryfikowanej domeny firmy odrzucony przez Core daje 422 z polem workEmail", async () => {
-    hireResponse = {
-      status: 422,
-      body: {
-        data: null,
-        meta: { requestId: "req_hire" },
-        error: { code: "VALIDATION_FAILED", message: "Niepoprawne dane", details: [] },
-      },
-    };
-    const response = await hire(ewa, { firstName: "Marta", lastName: "Lis", workEmail: "marta@gmail.com" });
-    expect(response.status).toBe(422);
-    expect(response.body.error.details[0].field).toBe("workEmail");
+  it("e-mail spoza zweryfikowanej domeny firmy daje 422, a zajęty w firmie 409, oba z polem workEmail", async () => {
+    const outside = await hire(ewa, { firstName: "Marta", lastName: "Lis", workEmail: "marta@gmail.com" });
+    expect(outside.status).toBe(422);
+    expect(outside.body.error.details[0].field).toBe("workEmail");
+
+    // Adres Ewy (konto w acme.test) jest już używany
+    const taken = await hire(ewa, { firstName: "Marta", lastName: "Lis", workEmail: ewa.account.email });
+    expect(taken.status).toBe(409);
+    expect(taken.body.error.details[0].field).toBe("workEmail");
+    expect(acme.data.employees.size).toBe(2);
+  });
+
+  it("niedostępny Core daje 503 i nikogo nie zakłada", async () => {
+    fakeCore.failNext("createHrEmployee", { status: 503 });
+    const response = await hire(ewa, { firstName: "Marta", lastName: "Lis" });
+    expect(response.status).toBe(503);
+    expect(acme.data.employees.size).toBe(2);
   });
 });
