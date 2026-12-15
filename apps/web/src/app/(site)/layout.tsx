@@ -1,3 +1,4 @@
+import { ProductFavicon, productThemes } from "@monorise-team/ui";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "../globals.css";
@@ -14,7 +15,10 @@ export const viewport: Viewport = { themeColor: "#071826", colorScheme: "dark" }
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pl" className="dark" data-theme="moonlight">
+    <html lang="pl" className="dark" data-theme={productThemes.hirahr}>
+      <head>
+        <ProductFavicon product="hirahr" />
+      </head>
       <body className="min-h-dvh">{children}</body>
     </html>
   );

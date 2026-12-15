@@ -1,3 +1,4 @@
+import { ProductFavicon, productThemes } from "@monorise-team/ui";
 import type { Metadata } from "next";
 import "./globals.css";
 
@@ -5,7 +6,10 @@ export const metadata: Metadata = { title: "Nie ma takiej strony · HiraHR" };
 
 export default function GlobalNotFound() {
   return (
-    <html lang="pl" className="dark" data-theme="moonlight">
+    <html lang="pl" className="dark" data-theme={productThemes.hirahr}>
+      <head>
+        <ProductFavicon product="hirahr" />
+      </head>
       <body className="flex min-h-dvh items-center justify-center p-6">
         <div className="mr-backdrop" aria-hidden />
         <main className="mr-float mr-enter flex max-w-sm flex-col gap-3 rounded-card p-8 text-center">
