@@ -1,7 +1,7 @@
 "use client";
 
 import { ApiError, createClient, type Me, type Unit } from "@hirahr/client";
-import { ThemeProvider, ToastProvider } from "@monorise-team/ui";
+import { productThemes, ThemeProvider, ToastProvider } from "@monorise-team/ui";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppearanceView } from "./AppearanceView";
 import { HiraHRShell } from "./HiraHRShell";
@@ -38,7 +38,7 @@ function getServerHashSnapshot(): string {
 /** Aplikacja HiraHR w przeglądarce: sesja BFF w ciasteczku HttpOnly i wspólne API `/api/v1`. */
 export function HiraHRApp() {
   return (
-    <ThemeProvider>
+    <ThemeProvider defaultTheme={productThemes.hirahr}>
       <ToastProvider>
         <HiraHRContent />
       </ToastProvider>

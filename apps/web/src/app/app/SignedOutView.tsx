@@ -1,8 +1,8 @@
 "use client";
 
 import type { Me } from "@hirahr/client";
-import { AppBackdrop, Banner, Button, Card, Skeleton } from "@monorise-team/ui";
-import { Contact, LogOut, RefreshCw } from "lucide-react";
+import { AppBackdrop, Banner, Button, Card, ProductIcon, Skeleton } from "@monorise-team/ui";
+import { LogOut, RefreshCw } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { sanitizeReturnTo } from "./app-views";
@@ -14,7 +14,7 @@ function CenteredCardLayout({ children }: { children: ReactNode }) {
       <main className="flex min-h-dvh items-center justify-center p-6">
         <Card surface="float" className="mr-enter flex w-full max-w-md flex-col gap-4 p-8">
           <div className="flex items-center gap-2 text-sm font-semibold tracking-wide text-text-secondary uppercase">
-            <Contact className="size-4 text-accent" aria-hidden />
+            <ProductIcon product="hirahr" size={20} alt="" />
             HiraHR
           </div>
           {children}
