@@ -6,6 +6,7 @@ import {
   parseViewFromHash,
   resolveAccessDenialMessage,
   sanitizeReturnTo,
+  switchAccountHref,
 } from "@/app/app/app-views";
 
 const NO_PERMISSIONS: Capabilities = {
@@ -68,6 +69,27 @@ describe("adres powrotu po zalogowaniu", () => {
   it("nigdy nie pozwala wrócić na inny host", () => {
     expect(sanitizeReturnTo("//evil.example")).toBe("/");
     expect(sanitizeReturnTo("https://evil.example/")).toBe("/");
+  });
+});
+
+describe("adres przełączania konta", () => {
+  it("zachowuje bieżącą ścieżkę i zapytanie w returnTo", () => {
+    expect(switchAccountHref("/app/urlopy", "?rok=2026")).toBe(
+      "/api/auth/sign-in?prompt=select_account&returnTo=%2Furlopy%3Frok%3D2026",
+    );
+  });
+
+  it("dla niebezpiecznej ścieżki //evil.test ustawia returnTo na /", () => {
+    expect(switchAccountHref("//evil.test", "?x=1")).toBe("/api/auth/sign-in?prompt=select_account&returnTo=%2F");
+  });
+
+  it("usuwa parametr auth_error i zachowuje pozostałe parametry", () => {
+    expect(switchAccountHref("/ludzie", "?auth_error=denied&q=anna")).toBe(
+      "/api/auth/sign-in?prompt=select_account&returnTo=%2Fludzie%3Fq%3Danna",
+    );
+    expect(switchAccountHref("/ludzie", "?auth_error=expired")).toBe(
+      "/api/auth/sign-in?prompt=select_account&returnTo=%2Fludzie",
+    );
   });
 });
 

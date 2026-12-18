@@ -88,3 +88,12 @@ export function sanitizeReturnTo(pathname: string, search = ""): string {
   }
   return search ? `${normalized}${search.startsWith("?") ? search : `?${search}`}` : normalized;
 }
+
+/** Adres wyboru innego konta Monorise z powrotem na bieżący widok (bez `auth_error` w zapytaniu). */
+export function switchAccountHref(pathname: string, search = ""): string {
+  const params = new URLSearchParams(search);
+  params.delete("auth_error");
+  const cleanSearch = params.toString();
+  const returnTo = sanitizeReturnTo(pathname, cleanSearch);
+  return `/api/auth/sign-in?prompt=select_account&returnTo=${encodeURIComponent(returnTo)}`;
+}
