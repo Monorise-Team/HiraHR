@@ -88,3 +88,17 @@ export function sanitizeReturnTo(pathname: string, search = ""): string {
   }
   return search ? `${normalized}${search.startsWith("?") ? search : `?${search}`}` : normalized;
 }
+
+/** Adres wyboru innego konta Monorise z powrotem na bieżący widok wraz z fragmentem (bez `auth_error` w zapytaniu). */
+export function switchAccountHref(pathname: string, search = "", hash = ""): string {
+  const normalized = normalizeAppPathname(pathname);
+  if (!normalized.startsWith("/") || normalized.startsWith("//")) {
+    return `/api/auth/sign-in?prompt=select_account&returnTo=${encodeURIComponent("/")}`;
+  }
+  const params = new URLSearchParams(search);
+  params.delete("auth_error");
+  const cleanSearch = params.toString();
+  const safeHash = hash.startsWith("#") ? hash : "";
+  const returnTo = `${sanitizeReturnTo(normalized, cleanSearch)}${safeHash}`;
+  return `/api/auth/sign-in?prompt=select_account&returnTo=${encodeURIComponent(returnTo)}`;
+}

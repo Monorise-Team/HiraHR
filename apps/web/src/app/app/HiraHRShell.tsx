@@ -21,9 +21,19 @@ import {
   type ShortcutHelpCategory,
 } from "@monorise-team/ui";
 import type { Capabilities } from "@hirahr/client";
-import { Briefcase, CalendarDays, Keyboard, LogOut, Palette, RefreshCw, UserRound, Users } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { VIEW_HASHES, type AppView } from "./app-views";
+import {
+  ArrowLeftRight,
+  Briefcase,
+  CalendarDays,
+  Keyboard,
+  LogOut,
+  Palette,
+  RefreshCw,
+  UserRound,
+  Users,
+} from "lucide-react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { VIEW_HASHES, switchAccountHref, type AppView } from "./app-views";
 
 export interface HiraHRShellProps {
   organizationName: string;
@@ -58,6 +68,10 @@ export function HiraHRShell({
 }: HiraHRShellProps) {
   const palette = useCommandPalette();
   const [helpOpen, setHelpOpen] = useState(false);
+
+  const handleSwitchAccount = useCallback(() => {
+    window.location.assign(switchAccountHref(window.location.pathname, window.location.search, window.location.hash));
+  }, []);
 
   const hotkeys = useMemo(
     () => [
@@ -136,6 +150,14 @@ export function HiraHRShell({
         onSelect: onRefresh,
       },
       {
+        id: "action-switch-account",
+        label: "Przełącz konto",
+        icon: <ArrowLeftRight size={16} aria-hidden />,
+        keywords: ["przelacz", "zmien", "konto", "inne konto", "switch", "account"],
+        disabled: busy,
+        onSelect: handleSwitchAccount,
+      },
+      {
         id: "action-sign-out",
         label: "Wyloguj",
         icon: <LogOut size={16} aria-hidden />,
@@ -149,7 +171,7 @@ export function HiraHRShell({
       { id: "go", label: "Przejdź do", items: goItems },
       { id: "actions", label: "Działania", items: actionItems },
     ];
-  }, [busy, capabilities.manageSettings, onNavigate, onRefresh, onSignOut]);
+  }, [busy, capabilities.manageSettings, handleSwitchAccount, onNavigate, onRefresh, onSignOut]);
 
   const shortcutCategories = useMemo<ShortcutHelpCategory[]>(
     () => [
@@ -177,7 +199,7 @@ export function HiraHRShell({
     <AppShell>
       <SidebarShell
         aria-label="Nawigacja HiraHR"
-        footer={<SidebarFooter view={view} busy={busy} onSignOut={onSignOut} />}
+        footer={<SidebarFooter view={view} busy={busy} onSwitchAccount={handleSwitchAccount} onSignOut={onSignOut} />}
       >
         <SidebarHeader organizationName={organizationName} personName={personName} />
         <SidebarNav>
@@ -252,7 +274,17 @@ function SidebarHeader({ organizationName, personName }: { organizationName: str
   );
 }
 
-function SidebarFooter({ view, busy, onSignOut }: { view: AppView; busy: boolean; onSignOut: () => void }) {
+function SidebarFooter({
+  view,
+  busy,
+  onSwitchAccount,
+  onSignOut,
+}: {
+  view: AppView;
+  busy: boolean;
+  onSwitchAccount: () => void;
+  onSignOut: () => void;
+}) {
   const { collapsed } = useSidebar();
   return (
     <div className={cn("flex w-full flex-col gap-1", collapsed && "items-center")}>
@@ -261,6 +293,12 @@ function SidebarFooter({ view, busy, onSignOut }: { view: AppView; busy: boolean
         icon={<Palette aria-hidden />}
         label="Wygląd"
         active={view === "appearance"}
+      />
+      <SidebarItem
+        icon={<ArrowLeftRight aria-hidden />}
+        label="Przełącz konto"
+        onClick={onSwitchAccount}
+        disabled={busy}
       />
       <SidebarItem icon={<LogOut aria-hidden />} label="Wyloguj" onClick={onSignOut} disabled={busy} />
       <SidebarCollapseButton />
