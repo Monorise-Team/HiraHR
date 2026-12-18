@@ -79,8 +79,21 @@ describe("adres przełączania konta", () => {
     );
   });
 
-  it("dla niebezpiecznej ścieżki //evil.test ustawia returnTo na /", () => {
-    expect(switchAccountHref("//evil.test", "?x=1")).toBe("/api/auth/sign-in?prompt=select_account&returnTo=%2F");
+  it("dla niebezpiecznej ścieżki //evil.test ustawia returnTo na / bez zapytania i fragmentu", () => {
+    expect(switchAccountHref("//evil.test", "?x=1", "#leave")).toBe(
+      "/api/auth/sign-in?prompt=select_account&returnTo=%2F",
+    );
+  });
+
+  it("zachowuje fragment adresu zaczynający się od #", () => {
+    expect(switchAccountHref("/", "", "#leave")).toBe("/api/auth/sign-in?prompt=select_account&returnTo=%2F%23leave");
+    expect(switchAccountHref("/", "", "leave")).toBe("/api/auth/sign-in?prompt=select_account&returnTo=%2F");
+  });
+
+  it("zachowuje jednocześnie zapytanie i fragment adresu", () => {
+    expect(switchAccountHref("/app", "?rok=2026", "#urlopy")).toBe(
+      "/api/auth/sign-in?prompt=select_account&returnTo=%2F%3Frok%3D2026%23urlopy",
+    );
   });
 
   it("usuwa parametr auth_error i zachowuje pozostałe parametry", () => {
