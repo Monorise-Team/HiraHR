@@ -102,6 +102,7 @@ function makeCaller(organizationId: string, accountId: string, employeeId: strin
       sessionId: "sesja-test",
       authzRevision,
       methods: [],
+      mfa: false,
       clientId: CLIENT_ID,
       scopes: ["openid"],
       expiresAt: new Date(Date.now() + 60_000),
