@@ -741,12 +741,14 @@ describe("jednostki", () => {
       sessionId: "sesja-people-test",
       authzRevision: ewa.account.authzRevision,
       methods: [],
+      mfa: false,
       clientId: CLIENT_ID,
       scopes: ["openid", "profile", "email", "offline_access"],
       expiresAt: new Date(Date.now() + 5 * 60_000),
     };
     const session: Session = {
       context,
+      mfa: false,
       profile: { email: ewa.account.email, name: "Ewa Kadrowa" },
       expiresAt: new Date(Date.now() + 60 * 60_000),
       accessToken: async () => coreToken,

@@ -9,14 +9,23 @@ import { definePermissions, type PermissionKeyOf } from "@monorise-team/permissi
 export const HIRAHR_PERMISSIONS = definePermissions("hirahr", {
   "employees.read": "Podgląd kartotek pracowników w dostępnych jednostkach, bez danych wrażliwych",
   "employees.update": "Edycja kartotek, umów i stanowisk pracowników w dostępnych jednostkach",
-  "sensitive.read": "Podgląd danych wrażliwych (PESEL, rachunek, wynagrodzenie); tylko w zakresie całej firmy",
-  "sensitive.update": "Edycja danych wrażliwych (PESEL, rachunek, wynagrodzenie); tylko w zakresie całej firmy",
+  "sensitive.read": {
+    description: "Podgląd danych wrażliwych (PESEL, rachunek, wynagrodzenie); tylko w zakresie całej firmy",
+    mfa: true,
+  },
+  "sensitive.update": {
+    description: "Edycja danych wrażliwych (PESEL, rachunek, wynagrodzenie); tylko w zakresie całej firmy",
+    mfa: true,
+  },
   "leave.request": "Składanie własnych wniosków urlopowych",
   "leave.approve": "Akceptacja wniosków urlopowych w dostępnych jednostkach",
   "leave.manage": "Rodzaje nieobecności, salda i korekty urlopów",
   "documents.read": "Podgląd akt osobowych w dostępnych jednostkach",
   "documents.manage": "Dodawanie i usuwanie dokumentów w aktach osobowych",
-  "settings.manage": "Ustawienia HiraHR: stanowiska i polityki urlopowe",
+  "settings.manage": {
+    description: "Ustawienia HiraHR: stanowiska i polityki urlopowe",
+    mfa: true,
+  },
 });
 
 export const HIRAHR_PERMISSION_MANIFEST = HIRAHR_PERMISSIONS.manifest;

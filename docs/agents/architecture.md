@@ -65,6 +65,7 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
 
 - **Deklaracja:** `packages/contracts/src/permissions.ts` (`definePermissions("hirahr", ...)`):
   - `hirahr.employees.read|update`, `hirahr.sensitive.read|update`, `hirahr.leave.request|approve|manage`, `hirahr.documents.read|manage`, `hirahr.settings.manage`.
+  - `hirahr.sensitive.read`, `hirahr.sensitive.update` i `hirahr.settings.manage` mają w manifeście `mfa: true` (ADR-0117): Core wymaga drugiego składnika logowania od każdej osoby z rolą, która je zawiera, a bez niego kończy sesję przy odświeżeniu tokenu (`mfa_required`).
   - Gotowe role: `hirahr.employee` (Pracownik), `hirahr.manager` (Kierownik), `hirahr.hr` (Kadry).
   - Samoobsługa (własna kartoteka, saldo i wnioski) działa dla każdej osoby z dostępem do produktu, bez ról.
 - **Rejestracja w Core:** `pnpm permissions:register` (`apps/web/scripts/register-permissions.mjs` i `src/server/core-registration.ts`, zakres `core:permissions.register`). Wysyła idempotentnie najpierw manifest uprawnień, potem szablony ról.

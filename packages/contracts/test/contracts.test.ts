@@ -56,6 +56,14 @@ describe("manifest uprawnień HiraHR", () => {
       expect(entry.description.length).toBeGreaterThan(10);
     }
   });
+
+  it("oznacza uprawnienia, które wymagają drugiego składnika logowania (ADR-0117)", () => {
+    const mfa = HIRAHR_PERMISSION_MANIFEST.filter((entry) => entry.mfa === true).map((entry) => entry.key);
+    expect(mfa).toEqual(["hirahr.sensitive.read", "hirahr.sensitive.update", "hirahr.settings.manage"]);
+    for (const entry of HIRAHR_PERMISSION_MANIFEST) {
+      if (!mfa.includes(entry.key)) expect(entry).not.toHaveProperty("mfa");
+    }
+  });
 });
 
 describe("gotowe role (szablony) HiraHR", () => {

@@ -186,6 +186,7 @@ function mockBrowserSession(
     sessionId: "sesja-core",
     authzRevision,
     methods: [],
+    mfa: false,
     clientId: CLIENT_ID,
     scopes: ["openid", "profile", "email", "offline_access"],
     expiresAt: new Date(Date.now() + 5 * 60_000),
@@ -193,6 +194,7 @@ function mockBrowserSession(
   const requestedResources: (string | undefined)[] = [];
   const session: Session = {
     context,
+    mfa: false,
     profile: { email: employee.account.email, name: `${employee.firstName} ${employee.lastName}` },
     expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60_000),
     accessToken: async (resource?: string) => {
