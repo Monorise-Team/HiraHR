@@ -120,6 +120,12 @@ export type EmploymentAnnouncement = Prisma.EmploymentAnnouncementModel
  */
 export type EmployeeTimesheet = Prisma.EmployeeTimesheetModel
 /**
+ * Model DocumentOrganization
+ * Firmy, które mają dokumenty (K-22, ADR-0121): tylko identyfikatory, bez danych firmowych i bez RLS.
+ * Przeliczenie zużycia miejsca raz na dobę bierze z niej firmy, a sumę plików liczy pod RLS każdej z nich.
+ */
+export type DocumentOrganization = Prisma.DocumentOrganizationModel
+/**
  * Model OutboxEvent
  * Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
  * Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.

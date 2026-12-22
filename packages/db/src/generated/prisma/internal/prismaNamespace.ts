@@ -411,6 +411,7 @@ export const ModelName = {
   CoreEmployeeSync: 'CoreEmployeeSync',
   EmploymentAnnouncement: 'EmploymentAnnouncement',
   EmployeeTimesheet: 'EmployeeTimesheet',
+  DocumentOrganization: 'DocumentOrganization',
   OutboxEvent: 'OutboxEvent'
 } as const
 
@@ -427,7 +428,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "position" | "employeeProfile" | "employmentContract" | "sensitiveAccessLog" | "leaveEntitlement" | "leaveRequest" | "employeeDocument" | "documentAccessLog" | "coreEmployeeSync" | "employmentAnnouncement" | "employeeTimesheet" | "outboxEvent"
+    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "position" | "employeeProfile" | "employmentContract" | "sensitiveAccessLog" | "leaveEntitlement" | "leaveRequest" | "employeeDocument" | "documentAccessLog" | "coreEmployeeSync" | "employmentAnnouncement" | "employeeTimesheet" | "documentOrganization" | "outboxEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1467,6 +1468,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    DocumentOrganization: {
+      payload: Prisma.$DocumentOrganizationPayload<ExtArgs>
+      fields: Prisma.DocumentOrganizationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.DocumentOrganizationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DocumentOrganizationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.DocumentOrganizationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DocumentOrganizationPayload>
+        }
+        findFirst: {
+          args: Prisma.DocumentOrganizationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DocumentOrganizationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.DocumentOrganizationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DocumentOrganizationPayload>
+        }
+        findMany: {
+          args: Prisma.DocumentOrganizationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DocumentOrganizationPayload>[]
+        }
+        create: {
+          args: Prisma.DocumentOrganizationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DocumentOrganizationPayload>
+        }
+        createMany: {
+          args: Prisma.DocumentOrganizationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.DocumentOrganizationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DocumentOrganizationPayload>[]
+        }
+        delete: {
+          args: Prisma.DocumentOrganizationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DocumentOrganizationPayload>
+        }
+        update: {
+          args: Prisma.DocumentOrganizationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DocumentOrganizationPayload>
+        }
+        deleteMany: {
+          args: Prisma.DocumentOrganizationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.DocumentOrganizationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.DocumentOrganizationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DocumentOrganizationPayload>[]
+        }
+        upsert: {
+          args: Prisma.DocumentOrganizationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DocumentOrganizationPayload>
+        }
+        aggregate: {
+          args: Prisma.DocumentOrganizationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateDocumentOrganization>
+        }
+        groupBy: {
+          args: Prisma.DocumentOrganizationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DocumentOrganizationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.DocumentOrganizationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DocumentOrganizationCountAggregateOutputType> | number
+        }
+      }
+    }
     OutboxEvent: {
       payload: Prisma.$OutboxEventPayload<ExtArgs>
       fields: Prisma.OutboxEventFieldRefs
@@ -1795,6 +1870,14 @@ export const EmployeeTimesheetScalarFieldEnum = {
 } as const
 
 export type EmployeeTimesheetScalarFieldEnum = (typeof EmployeeTimesheetScalarFieldEnum)[keyof typeof EmployeeTimesheetScalarFieldEnum]
+
+
+export const DocumentOrganizationScalarFieldEnum = {
+  organizationId: 'organizationId',
+  createdAt: 'createdAt'
+} as const
+
+export type DocumentOrganizationScalarFieldEnum = (typeof DocumentOrganizationScalarFieldEnum)[keyof typeof DocumentOrganizationScalarFieldEnum]
 
 
 export const OutboxEventScalarFieldEnum = {
@@ -2210,6 +2293,7 @@ export type GlobalOmitConfig = {
   coreEmployeeSync?: Prisma.CoreEmployeeSyncOmit
   employmentAnnouncement?: Prisma.EmploymentAnnouncementOmit
   employeeTimesheet?: Prisma.EmployeeTimesheetOmit
+  documentOrganization?: Prisma.DocumentOrganizationOmit
   outboxEvent?: Prisma.OutboxEventOmit
 }
 

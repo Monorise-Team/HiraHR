@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { DocumentContentType, DocumentStorageUsage, StorageUsageState } from "@hirahr/contracts";
+import type { StorageAllowance } from "@monorise-team/sdk";
 import type { NextRequest } from "next/server";
 import { ApiFailure } from "./api";
 import { MULTIPART_CONTENT_LENGTH_OVERHEAD_BYTES } from "./config";
@@ -270,18 +271,30 @@ export function documentContentUrl(documentId: string): string {
   return `/api/v1/documents/${documentId}/content`;
 }
 
-/** Wylicza stan zużycia miejsca firmy (`OK`, `WARNING` od 80%, `FULL` od 100%). */
-export function computeStorageUsage(usedBytes: number, quotaBytes: number, maxFileBytes: number): DocumentStorageUsage {
-  const safeUsed = Math.max(0, usedBytes);
-  const usedRatio = quotaBytes > 0 ? safeUsed / quotaBytes : 1;
-  const state: StorageUsageState = safeUsed >= quotaBytes ? "FULL" : usedRatio >= 0.8 ? "WARNING" : "OK";
-  return {
-    usedBytes: safeUsed,
-    quotaBytes,
-    maxFileBytes,
-    usedRatio,
-    state,
-  };
+/**
+ * Wylicza stan miejsca firmy (`OK`, `WARNING` od 80%, `FULL` od 100%) z plików HiraHR i przydziału z Core.
+ * Bez przydziału (Core nie odpowiada) zna tylko pliki HiraHR, więc limit jest pusty, a stan to `OK`.
+ */
+export function computeStorageUsage(
+  documentsBytes: number,
+  allowance: Pick<StorageAllowance, "limitBytes" | "otherProductsBytes"> | null,
+  maxFileBytes: number,
+): DocumentStorageUsage {
+  const documents = Math.max(0, documentsBytes);
+  if (allowance === null) {
+    return { usedBytes: documents, quotaBytes: null, maxFileBytes, usedRatio: 0, state: "OK" };
+  }
+  const usedBytes = documents + allowance.otherProductsBytes;
+  const quotaBytes = allowance.limitBytes;
+  const usedRatio = quotaBytes > 0 ? usedBytes / quotaBytes : 1;
+  const state: StorageUsageState = usedRatio >= 1 ? "FULL" : usedRatio >= 0.8 ? "WARNING" : "OK";
+  return { usedBytes, quotaBytes, maxFileBytes, usedRatio, state };
+}
+
+/** Formatuje komunikat błędu 409 `STORAGE_QUOTA_EXCEEDED` z limitem firmy w GB. */
+export function formatStorageLimitMessage(limitBytes: number): string {
+  const limit = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(limitBytes / 1024 ** 3);
+  return `Firma wykorzystała miejsce na pliki (${limit} GB). Usuń niepotrzebne pliki albo poproś Ownera o więcej miejsca.`;
 }
 
 /** Formatuje komunikat błędu 413 `PAYLOAD_TOO_LARGE` z limitem rozmiaru pliku w MB. */

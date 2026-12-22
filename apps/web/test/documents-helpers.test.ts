@@ -17,6 +17,7 @@ import {
   detectDocumentContentType,
   documentContentHeaders,
   formatMaxFileLimitMessage,
+  formatStorageLimitMessage,
   isInlineDocumentContentType,
   matchesIfNoneMatch,
   sanitizeDocumentFileName,
@@ -184,9 +185,16 @@ describe("rozpoznawanie typu pliku, nazwy i nagłówki HTTP", () => {
     expect(matchesIfNoneMatch('"other"', etag)).toBe(false);
     expect(matchesIfNoneMatch(null, etag)).toBe(false);
 
-    expect(computeStorageUsage(100, 1000, 250).state).toBe("OK");
-    expect(computeStorageUsage(800, 1000, 250).state).toBe("WARNING");
-    expect(computeStorageUsage(1000, 1000, 250).state).toBe("FULL");
+    // 300 B w innych aplikacjach firmy przy limicie 1000 B
+    const allowance = { limitBytes: 1000, otherProductsBytes: 300 };
+    expect(computeStorageUsage(100, allowance, 250)).toMatchObject({ usedBytes: 400, quotaBytes: 1000, state: "OK" });
+    expect(computeStorageUsage(500, allowance, 250).state).toBe("WARNING");
+    expect(computeStorageUsage(700, allowance, 250).state).toBe("FULL");
+    // Core nie odpowiada: znamy tylko dokumenty HiraHR, bez limitu i ostrzeżeń
+    expect(computeStorageUsage(5000, null, 250)).toMatchObject({ usedBytes: 5000, quotaBytes: null, state: "OK" });
+    expect(formatStorageLimitMessage(10 * 1024 ** 3)).toBe(
+      "Firma wykorzystała miejsce na pliki (10 GB). Usuń niepotrzebne pliki albo poproś Ownera o więcej miejsca.",
+    );
     expect(formatMaxFileLimitMessage(25 * 1024 * 1024)).toBe("Plik jest większy niż 25 MB");
 
     expect(
@@ -355,6 +363,9 @@ describe("pomocniki interfejsu dokumentów", () => {
     expect(formatStorageBanner(okUsage)).toBeNull();
     expect(formatStorageBanner({ ...okUsage, usedRatio: 0.85, state: "WARNING" })?.tone).toBe("warning");
     expect(formatStorageBanner({ ...okUsage, usedRatio: 1, state: "FULL" })?.tone).toBe("danger");
+    const unknownLimit = { ...okUsage, quotaBytes: null, usedRatio: 0 };
+    expect(formatStorageUsageText(unknownLimit)).toBe("Dokumenty w HiraHR: 512 MB · maks. plik 25 MB");
+    expect(formatStorageBanner(unknownLimit)).toBeNull();
 
     expect(suggestTitleFromFileName("Umowa_Anny.pdf")).toBe("Umowa_Anny");
     expect(isInlineDocumentType("application/pdf")).toBe(true);

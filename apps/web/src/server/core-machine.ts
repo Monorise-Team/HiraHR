@@ -17,6 +17,8 @@ export const CORE_NOTIFICATIONS_SEND_SCOPE = "core:notifications.send";
 export const CORE_AUDIT_WRITE_SCOPE = "core:audit.write";
 /** Zmiany kadrowe w Core (K-06, ADR-0106); osobny token, bo dostaje go tylko produkt kadrowy. */
 export const CORE_EMPLOYEES_SYNC_SCOPE = "core:employees.sync";
+/** Raport zużycia miejsca na pliki (ADR-0121); poza domyślnym tokenem maszynowym. */
+export const CORE_USAGE_REPORT_SCOPE = "core:usage.report";
 export const CORE_MACHINE_SCOPES = `${CORE_PERMISSIONS_READ_SCOPE} ${CORE_DIRECTORY_READ_SCOPE} ${CORE_EVENTS_READ_SCOPE} ${CORE_EVENTS_PUBLISH_SCOPE} ${CORE_NOTIFICATIONS_SEND_SCOPE} ${CORE_AUDIT_WRITE_SCOPE}`;
 
 export const DEFAULT_TOKEN_REFRESH_MARGIN_MS = 30_000;
