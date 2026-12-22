@@ -60,6 +60,14 @@ Migracja zakłada tabelę `public.employment_announcements`, która przechowuje 
 - **RLS i rola procesu w tle:** tabela ma `ENABLE` + `FORCE ROW LEVEL SECURITY` z polityką `organization_isolation` oraz `worker_read` (`FOR SELECT USING (is_outbox_worker())`), dokładnie jak `core_employee_sync`. Uprawnienia procesu w tle na `employment_contracts` nie są rozszerzane.
 - **Uzupełnienie (backfill):** w tej samej migracji każda osoba z umową o `end_date >= CURRENT_DATE` bez istniejącego wiersza dostaje jeden wiersz wskazujący umowę z najpóźniejszą datą końca, bez ogłoszonych dat i z `next_check_on = CURRENT_DATE`, żeby istniejące umowy terminowe również ogłosiły swój koniec w odpowiednim czasie. Z uwagi na `FORCE ROW LEVEL SECURITY` operacja jest objęta tymczasowym `NO FORCE` i przywróceniem `FORCE` na obu tabelach.
 
+## Tabela integracji K-11: ewidencja czasu pracy (`20261222210000_employee_timesheets`)
+
+`public.employee_timesheets` ma jeden wiersz na osobę i miesiąc (klucz: firma, pracownik, `month` jako `RRRR-MM`): stan `APPROVED` albo `REOPENED`, `resource_version`, numer zatwierdzenia, dni i sumy (JSONB) oraz daty. Opis działania: [timesheets.md](timesheets.md).
+
+- **Prawa `hira_hr_app`:** `SELECT, INSERT, UPDATE`, bez `DELETE`, bo to dokumentacja pracownicza.
+- **RLS (`ENABLE` + `FORCE`):** czyta cała firma w swoim kontekście (`organization_read`), a zapis wymaga kontekstu firmy bez osoby (`system_insert`, `system_update`), więc żadne żądanie użytkownika nie zmieni zatwierdzonych godzin.
+- **CHECK:** poprawny miesiąc, dodatnie wersje, komplet dni, sum i daty zatwierdzenia albo nic, a `APPROVED` zawsze z kompletem.
+
 ## Funkcje pomocnicze RLS i `withUser`
 
 Migracja początkowa definiuje dwie stabilne funkcje SQL odczytujące zmienne lokalne transakcji:

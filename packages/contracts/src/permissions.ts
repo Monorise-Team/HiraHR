@@ -4,7 +4,7 @@ import { definePermissions, type PermissionKeyOf } from "@monorise-team/permissi
  * Uprawnienia HiraHR deklarowane w kodzie produktu (ADR-0036, ADR-0104, karta produktu HiraHR).
  * Manifest i gotowe role są rejestrowane w MonoriseCore poleceniem `pnpm permissions:register`.
  * Zakres (`ORGANIZATION` albo jednostki Core) ogranicza, czyje kartoteki, wnioski i dokumenty widać.
- * `sensitive.*` HiraHR uznaje wyłącznie w zakresie całej firmy (ADR-0033, ADR-0104).
+ * `sensitive.*` (ADR-0033, ADR-0104) i `timesheets.export` (ADR-0122) HiraHR uznaje wyłącznie w zakresie całej firmy.
  */
 export const HIRAHR_PERMISSIONS = definePermissions("hirahr", {
   "employees.read": "Podgląd kartotek pracowników w dostępnych jednostkach, bez danych wrażliwych",
@@ -22,6 +22,10 @@ export const HIRAHR_PERMISSIONS = definePermissions("hirahr", {
   "leave.manage": "Rodzaje nieobecności, salda i korekty urlopów",
   "documents.read": "Podgląd akt osobowych w dostępnych jednostkach",
   "documents.manage": "Dodawanie i usuwanie dokumentów w aktach osobowych",
+  "timesheets.export": {
+    description: "Zestawienie czasu pracy firmy dla płac i pobranie go do CSV; tylko w zakresie całej firmy",
+    mfa: true,
+  },
   "settings.manage": {
     description: "Ustawienia HiraHR: stanowiska i polityki urlopowe",
     mfa: true,
@@ -36,6 +40,7 @@ export type HirahrPermissionKey = PermissionKeyOf<typeof HIRAHR_PERMISSIONS>;
 export const HIRAHR_ORGANIZATION_ONLY_PERMISSIONS: readonly HirahrPermissionKey[] = [
   HIRAHR_PERMISSIONS.keys["sensitive.read"],
   HIRAHR_PERMISSIONS.keys["sensitive.update"],
+  HIRAHR_PERMISSIONS.keys["timesheets.export"],
 ];
 
 export interface HirahrRoleTemplate {
@@ -70,7 +75,8 @@ export const HIRAHR_ROLE_TEMPLATES = [
     key: "hirahr.hr",
     name: "Kadry",
     description:
-      "Prowadzi kartoteki, urlopy, dokumenty i ustawienia; dane wrażliwe tylko przy przypisaniu w zakresie całej firmy",
+      "Prowadzi kartoteki, urlopy, dokumenty i ustawienia; dane wrażliwe i zestawienie czasu pracy tylko przy " +
+      "przypisaniu w zakresie całej firmy",
     permissions: [
       HIRAHR_PERMISSIONS.keys["employees.read"],
       HIRAHR_PERMISSIONS.keys["employees.update"],
@@ -81,6 +87,7 @@ export const HIRAHR_ROLE_TEMPLATES = [
       HIRAHR_PERMISSIONS.keys["leave.manage"],
       HIRAHR_PERMISSIONS.keys["documents.read"],
       HIRAHR_PERMISSIONS.keys["documents.manage"],
+      HIRAHR_PERMISSIONS.keys["timesheets.export"],
       HIRAHR_PERMISSIONS.keys["settings.manage"],
     ],
   },

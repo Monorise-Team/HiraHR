@@ -338,6 +338,38 @@ model EmploymentAnnouncement {
   @@schema("public")
 }
 
+/// Stan miesiąca czasu pracy z TimoTime (K-11, ADR-0122).
+enum TimesheetState {
+  APPROVED
+  REOPENED
+
+  @@schema("public")
+}
+
+/// Ewidencja czasu pracy: zatwierdzony w TimoTime miesiąc jednej osoby (K-11, ADR-0122). Zapisuje go tylko odbiór
+/// zdarzeń (`withOrganizationSystem`), a `resourceVersion` chroni przed spóźnionym starszym zdarzeniem.
+/// `REOPENED`: miesiąc czeka na ponowne zatwierdzenie, a `days` i `totals` są z zatwierdzenia, które już nie obowiązuje.
+model EmployeeTimesheet {
+  organizationId  String         @map("organization_id") @db.Uuid
+  employeeId      String         @map("employee_id") @db.Uuid
+  /// Miesiąc `RRRR-MM` w strefie czasowej firmy.
+  month           String
+  state           TimesheetState
+  resourceVersion Int            @map("resource_version")
+  revision        Int
+  days            Json?          @db.JsonB
+  totals          Json?          @db.JsonB
+  approvedAt      DateTime?      @map("approved_at") @db.Timestamptz(3)
+  reopenedAt      DateTime?      @map("reopened_at") @db.Timestamptz(3)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([organizationId, employeeId, month])
+  @@index([organizationId, month])
+  @@map("employee_timesheets")
+  @@schema("public")
+}
+
 /// Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
 /// Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.
 model OutboxEvent {

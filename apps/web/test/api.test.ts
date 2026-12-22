@@ -20,6 +20,7 @@ import { route } from "@/server/api";
 import { getAuth, requireUser } from "@/server/auth";
 import { resetMachineCoreTokenCache } from "@/server/core";
 import {
+  CORE_AUDIT_WRITE_SCOPE,
   CORE_DIRECTORY_READ_SCOPE,
   CORE_EVENTS_PUBLISH_SCOPE,
   CORE_EVENTS_READ_SCOPE,
@@ -144,6 +145,7 @@ beforeAll(async () => {
           CORE_EVENTS_READ_SCOPE,
           CORE_EVENTS_PUBLISH_SCOPE,
           CORE_NOTIFICATIONS_SEND_SCOPE,
+          CORE_AUDIT_WRITE_SCOPE,
         ],
       },
     ],
@@ -256,6 +258,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
         readDocuments: false,
         manageDocuments: false,
         manageSettings: false,
+        exportTimesheets: false,
       },
     });
 
@@ -282,6 +285,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
       readDocuments: false,
       manageDocuments: false,
       manageSettings: true,
+      exportTimesheets: false,
     });
     expect(fakeCore.calls.permissionSnapshot).toBe(2);
     // Token maszynowy został pobrany raz i użyty ponownie z cache
@@ -313,6 +317,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
       readDocuments: false,
       manageDocuments: false,
       manageSettings: false,
+      exportTimesheets: false,
     });
 
     const blocked = acme.addEmployee({ firstName: "Zablokowana", lastName: "Osoba", products: [] });
@@ -334,6 +339,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
       readDocuments: false,
       manageDocuments: false,
       manageSettings: false,
+      exportTimesheets: false,
     });
   });
 

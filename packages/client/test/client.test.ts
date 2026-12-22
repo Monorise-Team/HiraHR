@@ -27,6 +27,7 @@ const SAMPLE_ME: Me = {
     readDocuments: false,
     manageDocuments: false,
     manageSettings: false,
+    exportTimesheets: false,
   },
 };
 

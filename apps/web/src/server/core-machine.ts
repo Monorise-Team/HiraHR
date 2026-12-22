@@ -13,9 +13,11 @@ export const CORE_DIRECTORY_READ_SCOPE = "core:directory.read";
 export const CORE_EVENTS_READ_SCOPE = "core:events.read";
 export const CORE_EVENTS_PUBLISH_SCOPE = "core:events.publish";
 export const CORE_NOTIFICATIONS_SEND_SCOPE = "core:notifications.send";
+/** Wpisy w dzienniku firmy, np. pobranie zestawienia czasu pracy (ADR-0105, ADR-0122). */
+export const CORE_AUDIT_WRITE_SCOPE = "core:audit.write";
 /** Zmiany kadrowe w Core (K-06, ADR-0106); osobny token, bo dostaje go tylko produkt kadrowy. */
 export const CORE_EMPLOYEES_SYNC_SCOPE = "core:employees.sync";
-export const CORE_MACHINE_SCOPES = `${CORE_PERMISSIONS_READ_SCOPE} ${CORE_DIRECTORY_READ_SCOPE} ${CORE_EVENTS_READ_SCOPE} ${CORE_EVENTS_PUBLISH_SCOPE} ${CORE_NOTIFICATIONS_SEND_SCOPE}`;
+export const CORE_MACHINE_SCOPES = `${CORE_PERMISSIONS_READ_SCOPE} ${CORE_DIRECTORY_READ_SCOPE} ${CORE_EVENTS_READ_SCOPE} ${CORE_EVENTS_PUBLISH_SCOPE} ${CORE_NOTIFICATIONS_SEND_SCOPE} ${CORE_AUDIT_WRITE_SCOPE}`;
 
 export const DEFAULT_TOKEN_REFRESH_MARGIN_MS = 30_000;
 const DEFAULT_TOKEN_TTL_SECONDS = 300;

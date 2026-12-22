@@ -72,3 +72,11 @@ export const DocumentLogAction = {
 } as const
 
 export type DocumentLogAction = (typeof DocumentLogAction)[keyof typeof DocumentLogAction]
+
+
+export const TimesheetState = {
+  APPROVED: 'APPROVED',
+  REOPENED: 'REOPENED'
+} as const
+
+export type TimesheetState = (typeof TimesheetState)[keyof typeof TimesheetState]

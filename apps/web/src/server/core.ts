@@ -69,9 +69,9 @@ export function createUserCoreClient(session: Session): CoreClient {
 
 /**
  * Klient Core API po stronie serwera z tokenem maszynowym produktu (`hirahr-web`,
- * zakresy `core:permissions.read core:directory.read core:events.read core:events.publish core:notifications.send`).
+ * zakresy `core:permissions.read core:directory.read core:events.read core:events.publish core:notifications.send core:audit.write`).
  * Służy do pobierania migawki uprawnień, katalogu jednostek i pracowników, odczytu i publikacji
- * zdarzeń w kanale Core oraz wysyłania powiadomień przez `@monorise-team/sdk`.
+ * zdarzeń w kanale Core, wysyłania powiadomień i wpisów w dzienniku firmy przez `@monorise-team/sdk`.
  */
 export function getMachineCoreClient(): CoreClient {
   return createCoreClient({

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb, uuidv7, withOutboxWorker, withUser, type Actor } from "../src/index.js";
+import { createDb, uuidv7, withOrganizationSystem, withOutboxWorker, withUser, type Actor } from "../src/index.js";
 
 // Rola aplikacji (hira_hr_app): RLS obowiązuje ją zawsze. Lokalnie: pnpm db:up && pnpm db:migrate.
 const url =
@@ -923,5 +923,57 @@ describe("RLS i ograniczenia tabeli ogłoszeń zatrudnienia (integracja K-07, AD
       await tx.employmentContract.deleteMany({ where: { id: acmeContractId } });
     });
     await withUser(db, celina, (tx) => tx.employmentAnnouncement.deleteMany({ where: { id: globexAnnouncementId } }));
+  });
+});
+
+describe("RLS i ograniczenia ewidencji czasu pracy (integracja K-11, ADR-0122)", () => {
+  const employeeId = uuidv7();
+  const approved = {
+    organizationId: acme,
+    employeeId,
+    month: "2026-11",
+    state: "APPROVED",
+    resourceVersion: 1,
+    revision: 1,
+    days: [],
+    totals: {},
+    approvedAt: new Date("2026-12-01T08:00:00Z"),
+  } as const;
+
+  it("zapisuje tylko proces firmy bez osoby, czyta tylko ta firma, a nikt nie usuwa", async () => {
+    const [table] = await db.$queryRaw<{ enabled: boolean; forced: boolean; canDelete: boolean }[]>`
+      SELECT relrowsecurity AS enabled, relforcerowsecurity AS forced,
+             has_table_privilege(current_user, oid, 'DELETE') AS "canDelete"
+      FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname = 'employee_timesheets'
+    `;
+    expect(table).toEqual({ enabled: true, forced: true, canDelete: false });
+
+    // Osoba z tej samej firmy i proces innej firmy nie zapiszą miesiąca
+    await expect(withUser(db, anna, (tx) => tx.employeeTimesheet.create({ data: approved }))).rejects.toThrow();
+    await expect(
+      withOrganizationSystem(db, globex, (tx) => tx.employeeTimesheet.create({ data: approved })),
+    ).rejects.toThrow();
+    await withOrganizationSystem(db, acme, (tx) => tx.employeeTimesheet.create({ data: approved }));
+
+    const count = (tx: Parameters<Parameters<typeof withUser>[2]>[0]) =>
+      tx.employeeTimesheet.count({ where: { employeeId } });
+    expect(await withUser(db, anna, count)).toBe(1);
+    expect(await withUser(db, celina, count)).toBe(0);
+    expect(await withOutboxWorker(db, count)).toBe(0);
+    expect(await db.employeeTimesheet.count({ where: { employeeId } })).toBe(0);
+
+    const changed = await withUser(db, anna, (tx) =>
+      tx.employeeTimesheet.updateMany({ where: { employeeId }, data: { revision: 9 } }),
+    );
+    expect(changed.count).toBe(0);
+  });
+
+  it("odrzuca niepełne zatwierdzenie i zły miesiąc (CHECK)", async () => {
+    const other = { ...approved, employeeId: uuidv7() };
+    const create = (data: object) =>
+      withOrganizationSystem(db, acme, (tx) => tx.employeeTimesheet.create({ data: { ...other, ...data } }));
+    await expect(create({ totals: undefined })).rejects.toThrow(/employee_timesheets_(snapshot|state)_check/);
+    await expect(create({ month: "2026-13" })).rejects.toThrow(/employee_timesheets_month_check/);
+    await expect(create({ state: "REOPENED" })).rejects.toThrow(/employee_timesheets_state_check/);
   });
 });

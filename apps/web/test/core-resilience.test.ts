@@ -26,6 +26,7 @@ import {
   setCoreRetryForTests,
 } from "@/server/core";
 import {
+  CORE_AUDIT_WRITE_SCOPE,
   CORE_DIRECTORY_READ_SCOPE,
   CORE_EVENTS_PUBLISH_SCOPE,
   CORE_EVENTS_READ_SCOPE,
@@ -128,6 +129,7 @@ beforeAll(async () => {
           CORE_EVENTS_READ_SCOPE,
           CORE_EVENTS_PUBLISH_SCOPE,
           CORE_NOTIFICATIONS_SEND_SCOPE,
+          CORE_AUDIT_WRITE_SCOPE,
         ],
       },
     ],
@@ -207,6 +209,7 @@ describe("odporność serwera HiraHR na krótkie awarie MonoriseCore", () => {
       readDocuments: false,
       manageDocuments: false,
       manageSettings: false,
+      exportTimesheets: false,
     });
     expect(fakeCore.calls("permissionSnapshot")).toBe(2);
   });

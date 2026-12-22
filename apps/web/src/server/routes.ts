@@ -9,6 +9,7 @@ import {
   API_PREFIX,
   CalendarAbsence,
   CompanyDaysOff,
+  CompanyTimesheetMonth,
   CreateContractInput,
   CreateLeaveRequestInput,
   CreatePositionInput,
@@ -18,6 +19,8 @@ import {
   DocumentsSummary,
   DocumentStorageUsage,
   EmployeeDocument,
+  EmployeeTimesheet,
+  EmployeeTimesheetDetails,
   EmploymentContract,
   Health,
   LeaveBalance,
@@ -31,6 +34,7 @@ import {
   Position,
   SensitiveAccessLogEntry,
   SensitiveData,
+  TimesheetMonthKey,
   Unit,
   UpdateContractInput,
   UpdateDocumentInput,
@@ -45,7 +49,8 @@ import { z } from "zod";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-export type RouteTag = "System" | "Session" | "People" | "Contracts" | "Positions" | "Units" | "Leave" | "Documents";
+export type RouteTag =
+  "System" | "Session" | "People" | "Contracts" | "Positions" | "Units" | "Leave" | "Documents" | "Timesheets";
 
 /**
  * Wymagane uwierzytelnienie trasy:
@@ -82,6 +87,12 @@ export const TAGS: readonly TagDefinition[] = [
     description:
       "Akta osobowe w częściach A–E i dokumenty dodatkowe (etap 3, ADR-0104): szyfrowane pliki w magazynie " +
       "zgodnym z S3, dziennik dostępu, terminy przechowywania (art. 94 pkt 9b KP) i limit miejsca firmy.",
+  },
+  {
+    name: "Timesheets",
+    description:
+      "Ewidencja czasu pracy (K-11, ADR-0122): miesiące zatwierdzone w TimoTime, z rodzajem nieobecności z wniosków " +
+      "HiraHR, oraz zestawienie miesiąca firmy dla płac.",
   },
 ];
 
@@ -167,6 +178,13 @@ const DOCUMENT_ID: ParameterDefinition = {
   required: true,
   description: "Identyfikator dokumentu w aktach osobowych.",
   schema: UUID,
+};
+const MONTH: ParameterDefinition = {
+  name: "month",
+  in: "path",
+  required: true,
+  description: "Miesiąc `RRRR-MM`, np. `2026-11`.",
+  schema: TimesheetMonthKey,
 };
 const ISO_DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const PAGE_PARAMETERS: readonly ParameterDefinition[] = [
@@ -834,6 +852,97 @@ export const ROUTES = {
     responseSchemaName: "LeaveBalanceResponse",
     responseDescription: "Saldo po zmianie.",
     errors: { 401: AUTH_401, 403: ACCESS_403, 404: NOT_FOUND, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+
+  // ── Ewidencja czasu pracy (K-11) ──────────────────────────────────────────
+
+  listEmployeeTimesheets: {
+    method: "GET",
+    path: `${API_PREFIX}/people/{employeeId}/timesheets`,
+    operationId: "listEmployeeTimesheets",
+    tag: "Timesheets",
+    summary: "Miesiące czasu pracy osoby",
+    description:
+      "Miesiące zatwierdzone w TimoTime, od najnowszego, z sumami. Miesiąc otwarty ponownie ma stan `REOPENED`, " +
+      "a jego liczby są z poprzedniego zatwierdzenia i już nie obowiązują. Sama osoba i `hirahr.employees.read` " +
+      "obejmujące osobę.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    paginated: true,
+    parameters: [EMPLOYEE_ID, ...PAGE_PARAMETERS],
+    dataSchemaName: "EmployeeTimesheetList",
+    dataSchema: z.array(EmployeeTimesheet),
+    responseSchemaName: "EmployeeTimesheetListResponse",
+    responseDescription: "Strona miesięcy czasu pracy osoby.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 404: NOT_FOUND, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  getEmployeeTimesheet: {
+    method: "GET",
+    path: `${API_PREFIX}/people/{employeeId}/timesheets/{month}`,
+    operationId: "getEmployeeTimesheet",
+    tag: "Timesheets",
+    summary: "Miesiąc czasu pracy osoby dzień po dniu",
+    description:
+      "Rodzaj nieobecności (`absenceType`) pochodzi z zaakceptowanych wniosków HiraHR i widzą go tylko osoby, które " +
+      "widzą te wnioski, a zwolnienie lekarskie sama osoba i kadry w zakresie firmy. Dostęp jak do kartoteki osoby.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [EMPLOYEE_ID, MONTH],
+    dataSchemaName: "EmployeeTimesheetDetails",
+    dataSchema: EmployeeTimesheetDetails,
+    responseSchemaName: "EmployeeTimesheetDetailsResponse",
+    responseDescription: "Miesiąc z sumami i dniami.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 404: NOT_FOUND, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  getCompanyTimesheetMonth: {
+    method: "GET",
+    path: `${API_PREFIX}/timesheets/{month}`,
+    operationId: "getCompanyTimesheetMonth",
+    tag: "Timesheets",
+    summary: "Zestawienie miesiąca firmy",
+    description:
+      "Osoby z zatwierdzonym miesiącem i sumami oraz osoby, które czekają na zatwierdzenie w TimoTime: z umową " +
+      "o pracę obejmującą miesiąc, aktywne bez żadnej umowy w HiraHR albo z miesiącem otwartym ponownie. Tylko " +
+      "miesiące, które się skończyły. Wymaga `hirahr.timesheets.export` w zakresie całej firmy.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [MONTH],
+    dataSchemaName: "CompanyTimesheetMonth",
+    dataSchema: CompanyTimesheetMonth,
+    responseSchemaName: "CompanyTimesheetMonthResponse",
+    responseDescription: "Zestawienie miesiąca firmy.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  exportCompanyTimesheets: {
+    method: "GET",
+    path: `${API_PREFIX}/timesheets/{month}/csv`,
+    operationId: "exportCompanyTimesheets",
+    tag: "Timesheets",
+    summary: "Plik CSV z zestawieniem miesiąca firmy",
+    description:
+      "Plik dla polskiego Excela (UTF-8 z BOM, średnik, minuty) dla programu płacowego albo biura rachunkowego. " +
+      "Osoby czekające na zatwierdzenie są w `SUMMARY` bez liczb. Pobranie zapisuje w dzienniku firmy akcję " +
+      "`hirahr.timesheets.exported` z miesiącem i liczbą osób; bez tego wpisu plik nie jest wydawany (`503`). " +
+      "Wymaga `hirahr.timesheets.export` w zakresie całej firmy.",
+    auth: "user",
+    successStatus: 200,
+    envelope: false,
+    parameters: [
+      MONTH,
+      {
+        name: "rows",
+        in: "query",
+        required: false,
+        description: "Jeden wiersz na osobę (`SUMMARY`, domyślnie) albo na osobę i dzień (`DAYS`).",
+        schema: z.enum(["SUMMARY", "DAYS"]),
+      },
+    ],
+    binaryResponse: { contentTypes: ["text/csv"] },
+    responseDescription: "Plik CSV do pobrania (`Content-Disposition: attachment`).",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
   },
 
   // ── Akta osobowe i dokumenty (etap 3) ─────────────────────────────────────

@@ -10,6 +10,7 @@ import type { Caller } from "@/server/auth";
 import { config } from "@/server/config";
 import { resetMachineCoreTokenCache } from "@/server/core";
 import {
+  CORE_AUDIT_WRITE_SCOPE,
   CORE_DIRECTORY_READ_SCOPE,
   CORE_EVENTS_PUBLISH_SCOPE,
   CORE_EVENTS_READ_SCOPE,
@@ -167,6 +168,7 @@ describe("odbiór zdarzeń z kanału Core (event-feed)", () => {
             CORE_EVENTS_READ_SCOPE,
             CORE_EVENTS_PUBLISH_SCOPE,
             CORE_NOTIFICATIONS_SEND_SCOPE,
+            CORE_AUDIT_WRITE_SCOPE,
           ],
         },
       ],

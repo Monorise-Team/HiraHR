@@ -114,6 +114,8 @@ export const Capabilities = z.object({
   readDocuments: z.boolean(),
   manageDocuments: z.boolean(),
   manageSettings: z.boolean(),
+  /** Zestawienie czasu pracy firmy dla płac (K-11): `timesheets.export` w zakresie całej firmy. */
+  exportTimesheets: z.boolean(),
 });
 export type Capabilities = z.infer<typeof Capabilities>;
 
@@ -146,3 +148,4 @@ export * from "./documents.js";
 export * from "./leave.js";
 export * from "./people.js";
 export * from "./permissions.js";
+export * from "./timesheets.js";

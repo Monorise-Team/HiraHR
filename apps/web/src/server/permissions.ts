@@ -91,12 +91,14 @@ export function capabilitiesFromSnapshot(snapshot: PermissionSnapshot): Capabili
     readDocuments: can(snapshot, keys["documents.read"]),
     manageDocuments: can(snapshot, keys["documents.manage"]),
     manageSettings: can(snapshot, keys["settings.manage"]),
+    exportTimesheets: canOrganizationWide(snapshot, keys["timesheets.export"]),
   };
 }
 
 /**
- * Czy uprawnienie obowiązuje w zakresie całej firmy (`ORGANIZATION`). Dane wrażliwe (`sensitive.*`)
- * HiraHR uznaje tylko w takim zakresie: przypisanie ograniczone do jednostek nie daje dostępu (ADR-0104).
+ * Czy uprawnienie obowiązuje w zakresie całej firmy (`ORGANIZATION`). Dane wrażliwe (`sensitive.*`, ADR-0104)
+ * i zestawienie czasu pracy (`timesheets.export`, ADR-0122) HiraHR uznaje tylko w takim zakresie: przypisanie
+ * ograniczone do jednostek nie daje dostępu.
  */
 export function canOrganizationWide(snapshot: PermissionSnapshot, permission: HirahrPermissionKey): boolean {
   return (
@@ -106,7 +108,7 @@ export function canOrganizationWide(snapshot: PermissionSnapshot, permission: Hi
 
 /**
  * Wymaga uprawnienia w zakresie całej firmy (`403 PERMISSION_DENIED` przy zakresie ograniczonym albo braku).
- * Używane dla danych wrażliwych (`hirahr.sensitive.*`).
+ * Używane dla danych wrażliwych (`hirahr.sensitive.*`) i zestawienia czasu pracy (`hirahr.timesheets.export`).
  */
 export async function assertOrganizationWidePermission(
   caller: Caller,

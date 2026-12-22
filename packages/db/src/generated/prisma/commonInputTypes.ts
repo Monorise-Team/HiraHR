@@ -409,6 +409,23 @@ export type EnumDocumentLogActionWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumDocumentLogActionFilter<$PrismaModel>
 }
 
+export type EnumTimesheetStateFilter<$PrismaModel = never> = {
+  equals?: $Enums.TimesheetState | Prisma.EnumTimesheetStateFieldRefInput<$PrismaModel>
+  in?: $Enums.TimesheetState[] | Prisma.ListEnumTimesheetStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.TimesheetState[] | Prisma.ListEnumTimesheetStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumTimesheetStateFilter<$PrismaModel> | $Enums.TimesheetState
+}
+
+export type EnumTimesheetStateWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.TimesheetState | Prisma.EnumTimesheetStateFieldRefInput<$PrismaModel>
+  in?: $Enums.TimesheetState[] | Prisma.ListEnumTimesheetStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.TimesheetState[] | Prisma.ListEnumTimesheetStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumTimesheetStateWithAggregatesFilter<$PrismaModel> | $Enums.TimesheetState
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumTimesheetStateFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumTimesheetStateFilter<$PrismaModel>
+}
+
 export type JsonFilter<$PrismaModel = never> =
 | Prisma.PatchUndefined<
     Prisma.Either<Required<JsonFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonFilterBase<$PrismaModel>>, 'path'>>,
@@ -835,6 +852,23 @@ export type NestedEnumDocumentLogActionWithAggregatesFilter<$PrismaModel = never
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumDocumentLogActionFilter<$PrismaModel>
   _max?: Prisma.NestedEnumDocumentLogActionFilter<$PrismaModel>
+}
+
+export type NestedEnumTimesheetStateFilter<$PrismaModel = never> = {
+  equals?: $Enums.TimesheetState | Prisma.EnumTimesheetStateFieldRefInput<$PrismaModel>
+  in?: $Enums.TimesheetState[] | Prisma.ListEnumTimesheetStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.TimesheetState[] | Prisma.ListEnumTimesheetStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumTimesheetStateFilter<$PrismaModel> | $Enums.TimesheetState
+}
+
+export type NestedEnumTimesheetStateWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.TimesheetState | Prisma.EnumTimesheetStateFieldRefInput<$PrismaModel>
+  in?: $Enums.TimesheetState[] | Prisma.ListEnumTimesheetStateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.TimesheetState[] | Prisma.ListEnumTimesheetStateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumTimesheetStateWithAggregatesFilter<$PrismaModel> | $Enums.TimesheetState
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumTimesheetStateFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumTimesheetStateFilter<$PrismaModel>
 }
 
 export type NestedJsonFilter<$PrismaModel = never> =

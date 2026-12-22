@@ -25,6 +25,7 @@ const NO_PERMISSIONS: Capabilities = {
   readDocuments: false,
   manageDocuments: false,
   manageSettings: false,
+  exportTimesheets: false,
 };
 
 describe("rozpoznawanie widoku z fragmentu adresu (hash)", () => {

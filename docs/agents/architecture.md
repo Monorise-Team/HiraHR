@@ -27,7 +27,7 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
 - **Tożsamość żądania:** wyłącznie `requireUser(request)` w `src/server/auth.ts`. Zwraca `Caller` (`organizationId`, `accountId`, `employeeId`, `context`, `session`, `token`).
 - **Klient Core SDK (`src/server/core.ts` i `src/server/core-machine.ts`):**
   - `createUserCoreClient(session)`: wywołania w imieniu zalogowanej osoby (`GET /core/v1/me` dla `GET /api/v1/me`).
-  - `getMachineCoreClient()`: token maszynowy OAuth 2.1 (`client_credentials`, zakresy `core:permissions.read core:directory.read core:events.read core:notifications.send`), buforowany do 30 s przed wygaśnięciem z pojedynczym odświeżaniem w locie (`single-flight`).
+  - `getMachineCoreClient()`: token maszynowy OAuth 2.1 (`client_credentials`, zakresy `core:permissions.read core:directory.read core:events.read core:notifications.send core:audit.write`), buforowany do 30 s przed wygaśnięciem z pojedynczym odświeżaniem w locie (`single-flight`).
   - Oba klienty ponawiają żądania przy krótkich błędach sieci i statusach `429`, `502`, `503`, `504` (`DEFAULT_CORE_RETRY`: 3 próby, 200 do 2000 ms). Przy trwałej awarii serwer odmawia bezpiecznie kodem `503` (fail-closed).
 
 ## Kartoteka (etap 1)
@@ -64,8 +64,8 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
 ## Uprawnienia, role i kanał zdarzeń
 
 - **Deklaracja:** `packages/contracts/src/permissions.ts` (`definePermissions("hirahr", ...)`):
-  - `hirahr.employees.read|update`, `hirahr.sensitive.read|update`, `hirahr.leave.request|approve|manage`, `hirahr.documents.read|manage`, `hirahr.settings.manage`.
-  - `hirahr.sensitive.read`, `hirahr.sensitive.update` i `hirahr.settings.manage` mają w manifeście `mfa: true` (ADR-0117): Core wymaga drugiego składnika logowania od każdej osoby z rolą, która je zawiera, a bez niego kończy sesję przy odświeżeniu tokenu (`mfa_required`).
+  - `hirahr.employees.read|update`, `hirahr.sensitive.read|update`, `hirahr.leave.request|approve|manage`, `hirahr.documents.read|manage`, `hirahr.timesheets.export`, `hirahr.settings.manage`.
+  - `hirahr.sensitive.read`, `hirahr.sensitive.update`, `hirahr.timesheets.export` i `hirahr.settings.manage` mają w manifeście `mfa: true` (ADR-0117): Core wymaga drugiego składnika logowania od każdej osoby z rolą, która je zawiera, a bez niego kończy sesję przy odświeżeniu tokenu (`mfa_required`).
   - Gotowe role: `hirahr.employee` (Pracownik), `hirahr.manager` (Kierownik), `hirahr.hr` (Kadry).
   - Samoobsługa (własna kartoteka, saldo i wnioski) działa dla każdej osoby z dostępem do produktu, bez ról.
 - **Rejestracja w Core:** `pnpm permissions:register` (`apps/web/scripts/register-permissions.mjs` i `src/server/core-registration.ts`, zakres `core:permissions.register`). Wysyła idempotentnie najpierw manifest uprawnień, potem szablony ról.
@@ -74,11 +74,12 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
   - `assertProductAccess` zwraca `403 PRODUCT_ACCESS_REQUIRED`, gdy `"hirahr"` nie ma w `snapshot.products`.
   - `assertPermission` i `assertPermissionScope` sprawdzają dostęp do produktu oraz uprawnienie lub jego efektywny zakres (`ORGANIZATION` albo `LIMITED` z `unitIds` i `resourceIds`).
   - `capabilitiesFromSnapshot` wylicza `Capabilities` dla `GET /api/v1/me`.
-  - **Dane wrażliwe tylko w zakresie całej firmy (ADR-0104):** `canOrganizationWide` i `assertOrganizationWidePermission` uznają `hirahr.sensitive.*` wyłącznie przy zakresie `ORGANIZATION`; przypisanie ograniczone do jednostek nie daje dostępu (Core nie ma takiego ograniczenia, pilnuje go HiraHR). Lista takich uprawnień: `HIRAHR_ORGANIZATION_ONLY_PERMISSIONS`.
+  - **Dane wrażliwe tylko w zakresie całej firmy (ADR-0104):** `canOrganizationWide` i `assertOrganizationWidePermission` uznają `hirahr.sensitive.*` i `hirahr.timesheets.export` (ADR-0122) wyłącznie przy zakresie `ORGANIZATION`; przypisanie ograniczone do jednostek nie daje dostępu (Core nie ma takiego ograniczenia, pilnuje go HiraHR). Lista takich uprawnień: `HIRAHR_ORGANIZATION_ONLY_PERMISSIONS`.
 - **Kanał zdarzeń Core (`src/server/event-feed.ts` i `src/instrumentation.ts`, ADR-0100):**
   - W środowisku Node.js `register()` uruchamia `startCoreEventPolling()`, gdy `HIRAHR_EVENT_FEED_INTERVAL_MS > 0` (domyślnie `5000` w `development`, `0` poza nim).
   - Po odebraniu `organization.permissions.changed` natychmiast wywołuje `invalidatePermissionCache({ organizationId, accountId })`.
   - Ograniczenie: pamięć podręczna uprawnień działa w pamięci pojedynczego procesu; przed skalowaniem na wiele instancji potrzebna będzie wspólna pamięć podręczna albo kursor na instancję.
+  - Zatwierdzone miesiące czasu pracy z TimoTime: [timesheets.md](timesheets.md).
 
 ## Ogłoszenia zatrudnienia (integracja K-07, ADR-0123)
 
