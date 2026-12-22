@@ -12,6 +12,7 @@ import { config } from "./config";
 import { getDb } from "./db";
 import { planEmploymentAnnouncements } from "./employment-events-helpers";
 import { todayInPoland } from "./people-service";
+import { isPersonRemoved } from "./person-removals";
 
 /**
  * Integracja K-07 (ADR-0123): ogłaszanie początku i końca zatrudnienia pracownika do kanału zdarzeń
@@ -48,6 +49,7 @@ export async function recordEmploymentChanges(
 ): Promise<EventEnvelope[]> {
   // Serializacja per osoba w obrębie firmy (po zapisie umowy w transakcji zmieniającej umowę)
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('hirahr:employment:' || ${organizationId} || ':' || ${employeeId}, 0))`;
+  if (await isPersonRemoved(tx, organizationId, employeeId)) return [];
 
   const [contractRows, announcementRows] = await Promise.all([
     tx.employmentContract.findMany({

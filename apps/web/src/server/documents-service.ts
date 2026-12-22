@@ -48,6 +48,7 @@ import { decryptBytes, encryptBytes } from "./field-encryption";
 import { deleteObject, getObject, putObject } from "./file-storage";
 import { decodeCursor, encodeCursor, fromIsoDate, queryRecord, toIsoDate, todayInPoland } from "./people-service";
 import { assertPermission, assertProductAccess, getPermissionSnapshot } from "./permissions";
+import { assertPersonNotRemoved } from "./person-removals";
 import { getStorageAllowance, reportStorageChange } from "./storage-limit";
 
 /**
@@ -313,6 +314,7 @@ export async function uploadEmployeeDocument(
   if (!context.access.canManage) {
     throw new ApiFailure(403, "PERMISSION_DENIED", "Brak uprawnienia do dodawania dokumentów tej osoby");
   }
+  await assertPersonNotRemoved(getDb(), caller.organizationId, employeeId);
 
   const maxBytes = config.documentMaxBytes;
   const maxBodyBytes = maxBytes + MULTIPART_CONTENT_LENGTH_OVERHEAD_BYTES;
@@ -446,6 +448,7 @@ export async function uploadEmployeeDocument(
   try {
     created = await withUser(getDb(), caller, async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('hirahr:documents:' || ${caller.organizationId}, 0))`;
+      await assertPersonNotRemoved(tx, caller.organizationId, employeeId);
       const aggregate = await tx.employeeDocument.aggregate({ _sum: { sizeBytes: true } });
       const currentUsed = Number(aggregate._sum.sizeBytes ?? 0);
       if (allowance !== null && currentUsed + bytes.byteLength > allowance.quotaBytes) {
@@ -564,6 +567,7 @@ export async function updateEmployeeDocument(
     if (locked.length === 0) {
       throw new ApiFailure(404, "NOT_FOUND", DOCUMENT_NOT_FOUND_MESSAGE);
     }
+    await assertPersonNotRemoved(tx, caller.organizationId, document.employeeId);
     const row = await tx.employeeDocument.update({
       where: { id: document.id },
       data: {
@@ -602,6 +606,7 @@ export async function deleteEmployeeDocument(caller: Caller, documentId: string)
   }
 
   await withUser(getDb(), caller, async (tx) => {
+    await assertPersonNotRemoved(tx, caller.organizationId, document.employeeId);
     const removed = await tx.employeeDocument.deleteMany({ where: { id: document.id } });
     if (removed.count === 0) {
       throw new ApiFailure(404, "NOT_FOUND", DOCUMENT_NOT_FOUND_MESSAGE);

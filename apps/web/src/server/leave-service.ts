@@ -48,6 +48,7 @@ import {
   todayInPoland,
 } from "./people-service";
 import { assertProductAccess, canOrganizationWide, getPermissionSnapshot } from "./permissions";
+import { assertPersonNotRemoved } from "./person-removals";
 import { countWorkingDays } from "@/lib/polish-calendar";
 import { requireCompanyCalendarDays, requireCompanyDaysOff } from "./company-calendar";
 
@@ -351,6 +352,7 @@ export async function updateLeaveEntitlement(
   };
   return withUser(getDb(), caller, async (tx) => {
     await lockPerson(tx, caller, employeeId);
+    await assertPersonNotRemoved(tx, caller.organizationId, employeeId);
     await tx.leaveEntitlement.upsert({
       where: { organizationId_employeeId_year: { organizationId: caller.organizationId, employeeId, year } },
       create: { organizationId: caller.organizationId, employeeId, year, ...data },
@@ -476,6 +478,7 @@ export async function createLeaveRequest(caller: Caller, raw: unknown): Promise<
   const now = new Date();
   const { row, emitted } = await withUser(getDb(), caller, async (tx) => {
     await lockPerson(tx, caller, employeeId);
+    await assertPersonNotRemoved(tx, caller.organizationId, employeeId);
     const overlap = await tx.leaveRequest.findFirst({
       where: { employeeId, status: { in: ACTIVE_STATUSES }, startDate: { lte: end }, endDate: { gte: start } },
       select: { id: true },
@@ -578,6 +581,7 @@ export async function decideLeaveRequest(caller: Caller, requestId: string, raw:
   const decidedAt = new Date();
   const { updated, emitted } = await withUser(getDb(), caller, async (tx) => {
     await lockPerson(tx, caller, row.employeeId);
+    await assertPersonNotRemoved(tx, caller.organizationId, row.employeeId);
     if (input.decision === "APPROVE") {
       // Kadry mogły w międzyczasie zmniejszyć saldo: oczekujący wniosek jest już w nim policzony.
       await assertPoolAvailable(tx, caller, row.employeeId, row.type, row.startDate.getUTCFullYear(), 0);
@@ -643,6 +647,7 @@ export async function cancelLeaveRequest(caller: Caller, requestId: string): Pro
   }
   const { updated, emitted } = await withUser(getDb(), caller, async (tx) => {
     await lockPerson(tx, caller, row.employeeId);
+    await assertPersonNotRemoved(tx, caller.organizationId, row.employeeId);
     const result = await tx.leaveRequest.updateMany({
       where: { id: requestId, status: row.status },
       data: { status: "CANCELLED" },

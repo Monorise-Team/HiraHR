@@ -6,6 +6,7 @@ import { config } from "./config";
 import { getEmployeesSyncCoreClient } from "./core";
 import { getDb } from "./db";
 import { todayInPoland } from "./people-service";
+import { isPersonRemoved } from "./person-removals";
 
 /**
  * Zmiany kadrowe z umów HiraHR w Core (K-06, ADR-0106).
@@ -103,6 +104,7 @@ export async function scheduleCoreEmployeeSync(
   employeeId: string,
   today: string = todayInPoland(),
 ): Promise<void> {
+  if (await isPersonRemoved(tx, organizationId, employeeId)) return;
   await tx.coreEmployeeSync.upsert({
     where: { organizationId_employeeId: { organizationId, employeeId } },
     create: { organizationId, employeeId, nextRunOn: toDate(today) },
@@ -127,7 +129,14 @@ export async function scheduleCoreEmployeeSyncForPosition(
     select: { employeeId: true },
     distinct: ["employeeId"],
   });
-  const employeeIds = rows.map((row) => row.employeeId);
+  const allEmployeeIds = rows.map((row) => row.employeeId);
+  if (allEmployeeIds.length === 0) return 0;
+  const removed = await tx.personRemoval.findMany({
+    where: { organizationId, employeeId: { in: allEmployeeIds } },
+    select: { employeeId: true },
+  });
+  const removedIds = new Set(removed.map((row) => row.employeeId));
+  const employeeIds = allEmployeeIds.filter((id) => !removedIds.has(id));
   if (employeeIds.length === 0) return 0;
   await tx.coreEmployeeSync.updateMany({
     where: { employeeId: { in: employeeIds } },
@@ -177,7 +186,11 @@ export async function runCoreEmployeeSync(options: CoreEmployeeSyncOptions = {})
   for (const job of due) {
     // Aktualizujemy tylko wtedy, gdy nikt w międzyczasie nie zmienił umów (ten sam `updatedAt`)
     const unchanged = { organizationId: job.organizationId, employeeId: job.employeeId, updatedAt: job.updatedAt };
-    const contracts = await withOrganizationSystem(db, job.organizationId, async (tx) => {
+    const result = await withOrganizationSystem(db, job.organizationId, async (tx) => {
+      if (await isPersonRemoved(tx, job.organizationId, job.employeeId)) {
+        await tx.coreEmployeeSync.deleteMany({ where: unchanged });
+        return { removed: true as const, contracts: [] as ContractForSync[] };
+      }
       const rows = await tx.employmentContract.findMany({
         where: { employeeId: job.employeeId },
         select: {
@@ -188,14 +201,19 @@ export async function runCoreEmployeeSync(options: CoreEmployeeSyncOptions = {})
           position: { select: { name: true } },
         },
       });
-      return rows.map((row): ContractForSync => ({
-        startDate: toDay(row.startDate),
-        endDate: row.endDate ? toDay(row.endDate) : null,
-        fteNumerator: row.fteNumerator,
-        fteDenominator: row.fteDenominator,
-        positionName: row.position?.name ?? null,
-      }));
+      return {
+        removed: false as const,
+        contracts: rows.map((row): ContractForSync => ({
+          startDate: toDay(row.startDate),
+          endDate: row.endDate ? toDay(row.endDate) : null,
+          fteNumerator: row.fteNumerator,
+          fteDenominator: row.fteDenominator,
+          positionName: row.position?.name ?? null,
+        })),
+      };
     });
+    if (result.removed) continue;
+    const contracts = result.contracts;
 
     try {
       const changes = computeCoreEmployeeChanges(contracts, today);

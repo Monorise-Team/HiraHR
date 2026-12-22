@@ -40,7 +40,10 @@ export interface EventFeedTx {
 
 function requireTimesheetTx(tx: EventFeedTx): TimesheetEventTx {
   if (!tx.$executeRaw) throw new Error("Klient transakcji kanału zdarzeń nie udostępnia $executeRaw");
-  return { $executeRaw: tx.$executeRaw.bind(tx) };
+  return {
+    $executeRaw: tx.$executeRaw.bind(tx),
+    ...(tx.$queryRaw ? { $queryRaw: tx.$queryRaw.bind(tx) } : {}),
+  };
 }
 
 /** Minimalny podzbiór klienta bazy danych potrzebny kanałowi zdarzeń Core (bez danych firmowych i bez RLS). */
