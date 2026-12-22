@@ -108,10 +108,13 @@ export function formatRetention(retention: DocumentRetention): RetentionDisplay 
   };
 }
 
-/** Tekst podsumowania zużycia miejsca na dokumenty firmy dla kadr. */
+/** Tekst podsumowania miejsca na pliki firmy dla kadr. Bez limitu z Core pokazuje same dokumenty HiraHR. */
 export function formatStorageUsageText(usage: DocumentStorageUsage): string {
+  if (usage.quotaBytes === null) {
+    return `Dokumenty w HiraHR: ${formatFileSize(usage.usedBytes)} · maks. plik ${formatFileSize(usage.maxFileBytes)}`;
+  }
   const percent = Math.min(100, Math.round(usage.usedRatio * 100));
-  return `Miejsce firmy: ${formatFileSize(usage.usedBytes)} z ${formatFileSize(usage.quotaBytes)} (${percent}%) · maks. plik ${formatFileSize(usage.maxFileBytes)}`;
+  return `Miejsce firmy we wszystkich aplikacjach: ${formatFileSize(usage.usedBytes)} z ${formatFileSize(usage.quotaBytes)} (${percent}%) · maks. plik ${formatFileSize(usage.maxFileBytes)}`;
 }
 
 export interface StorageBannerInfo {
@@ -121,17 +124,18 @@ export interface StorageBannerInfo {
 
 /** Komunikat ostrzegawczy przy zbliżaniu się do limitu miejsca firmy (`WARNING` od 80%, `FULL` od 100%). */
 export function formatStorageBanner(usage: DocumentStorageUsage): StorageBannerInfo | null {
+  if (usage.quotaBytes === null) return null;
   if (usage.state === "FULL") {
     return {
       tone: "danger",
-      message: "Miejsce na dokumenty firmy jest pełne. Usuń zbędne pliki przed dodaniem nowych.",
+      message: `Firma wykorzystała miejsce na pliki (${formatFileSize(usage.quotaBytes)}). Usuń niepotrzebne pliki albo poproś Ownera o więcej miejsca.`,
     };
   }
   if (usage.state === "WARNING") {
     const percent = Math.min(100, Math.round(usage.usedRatio * 100));
     return {
       tone: "warning",
-      message: `Wykorzystano ${percent}% miejsca na dokumenty firmy (${formatFileSize(usage.usedBytes)} z ${formatFileSize(usage.quotaBytes)}).`,
+      message: `Firma wykorzystała ${percent}% miejsca na pliki we wszystkich aplikacjach (${formatFileSize(usage.usedBytes)} z ${formatFileSize(usage.quotaBytes)}).`,
     };
   }
   return null;

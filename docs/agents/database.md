@@ -68,6 +68,10 @@ Migracja zakłada tabelę `public.employment_announcements`, która przechowuje 
 - **RLS (`ENABLE` + `FORCE`):** czyta cała firma w swoim kontekście (`organization_read`), a zapis wymaga kontekstu firmy bez osoby (`system_insert`, `system_update`), więc żadne żądanie użytkownika nie zmieni zatwierdzonych godzin.
 - **CHECK:** poprawny miesiąc, dodatnie wersje, komplet dni, sum i daty zatwierdzenia albo nic, a `APPROVED` zawsze z kompletem.
 
+## Tabela integracji K-22: firmy z dokumentami (`20261222220000_document_organizations`)
+
+`public.document_organizations` ma tylko identyfikatory firm, które dodały dokument, bez danych firmowych i bez RLS. Wpis powstaje w transakcji dodania dokumentu. Przeliczenie zużycia miejsca raz na dobę bierze z niej firmy, a sumę plików każdej z nich liczy przez `withOrganizationSystem`, czyli pod jej RLS (ADR-0121).
+
 ## Funkcje pomocnicze RLS i `withUser`
 
 Migracja początkowa definiuje dwie stabilne funkcje SQL odczytujące zmienne lokalne transakcji:

@@ -207,10 +207,12 @@ export function DocumentsSection({
               {storageBanner ? <Banner tone={storageBanner.tone} message={storageBanner.message} /> : null}
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-text-tertiary">{formatStorageUsageText(current.storageUsage)}</span>
-                <ProgressBar
-                  value={Math.min(100, Math.round(current.storageUsage.usedRatio * 100))}
-                  label="Zużycie miejsca na dokumenty firmy"
-                />
+                {current.storageUsage.quotaBytes === null ? null : (
+                  <ProgressBar
+                    value={Math.min(100, Math.round(current.storageUsage.usedRatio * 100))}
+                    label="Zużycie miejsca na pliki firmy"
+                  />
+                )}
               </div>
             </div>
           ) : null}

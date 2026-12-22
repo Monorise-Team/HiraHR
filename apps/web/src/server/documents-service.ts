@@ -30,6 +30,7 @@ import {
   detectDocumentContentType,
   documentContentUrl,
   formatMaxFileLimitMessage,
+  formatStorageLimitMessage,
   documentContentHeaders,
   isInlineDocumentContentType,
   MULTIPART_CONTENT_LENGTH_OVERHEAD_BYTES,
@@ -47,6 +48,7 @@ import { decryptBytes, encryptBytes } from "./field-encryption";
 import { deleteObject, getObject, putObject } from "./file-storage";
 import { decodeCursor, encodeCursor, fromIsoDate, queryRecord, toIsoDate, todayInPoland } from "./people-service";
 import { assertPermission, assertProductAccess, getPermissionSnapshot } from "./permissions";
+import { getStorageAllowance, reportStorageChange } from "./storage-limit";
 
 /**
  * Identyfikator w AAD szyfrowania pliku: firma jest w AAD osobno, a pracownik i dokument tutaj,
@@ -313,7 +315,6 @@ export async function uploadEmployeeDocument(
   }
 
   const maxBytes = config.documentMaxBytes;
-  const quotaBytes = config.storageQuotaBytes;
   const maxBodyBytes = maxBytes + MULTIPART_CONTENT_LENGTH_OVERHEAD_BYTES;
 
   // Wstępna kontrola Content-Length przed wczytaniem treści żądania
@@ -417,10 +418,13 @@ export async function uploadEmployeeDocument(
   const notes = fields.notes ? fields.notes : null;
   const sha256 = computeSha256Hex(bytes);
 
-  // Szybkie wstępne sprawdzenie limitu miejsca przed szyfrowaniem i zapisem do S3
-  const preUsedBytes = await getOrganizationStorageUsedBytes(caller);
-  if (preUsedBytes + bytes.byteLength > quotaBytes) {
-    throw new ApiFailure(409, "STORAGE_QUOTA_EXCEEDED", "Brak miejsca na dokumenty firmy");
+  // Szybkie wstępne sprawdzenie wspólnego limitu miejsca firmy przed szyfrowaniem i zapisem do S3 (ADR-0121)
+  const allowance = await getStorageAllowance(caller.organizationId);
+  if (allowance !== null) {
+    const preUsedBytes = await getOrganizationStorageUsedBytes(caller);
+    if (preUsedBytes + bytes.byteLength > allowance.quotaBytes) {
+      throw new ApiFailure(409, "STORAGE_QUOTA_EXCEEDED", formatStorageLimitMessage(allowance.limitBytes));
+    }
   }
 
   const documentId = uuidv7();
@@ -444,9 +448,13 @@ export async function uploadEmployeeDocument(
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('hirahr:documents:' || ${caller.organizationId}, 0))`;
       const aggregate = await tx.employeeDocument.aggregate({ _sum: { sizeBytes: true } });
       const currentUsed = Number(aggregate._sum.sizeBytes ?? 0);
-      if (currentUsed + bytes.byteLength > quotaBytes) {
-        throw new ApiFailure(409, "STORAGE_QUOTA_EXCEEDED", "Brak miejsca na dokumenty firmy");
+      if (allowance !== null && currentUsed + bytes.byteLength > allowance.quotaBytes) {
+        throw new ApiFailure(409, "STORAGE_QUOTA_EXCEEDED", formatStorageLimitMessage(allowance.limitBytes));
       }
+      await tx.documentOrganization.createMany({
+        data: [{ organizationId: caller.organizationId }],
+        skipDuplicates: true,
+      });
       const row = await tx.employeeDocument.create({
         data: {
           id: documentId,
@@ -485,6 +493,7 @@ export async function uploadEmployeeDocument(
     await deleteObjectBestEffort(storageKey, documentId);
     throw error;
   }
+  reportStorageChange(caller.organizationId);
 
   return toDocumentView(created, context, caller);
 }
@@ -611,6 +620,7 @@ export async function deleteEmployeeDocument(caller: Caller, documentId: string)
     });
   });
 
+  reportStorageChange(caller.organizationId);
   await deleteObjectBestEffort(document.storageKey, document.id);
 }
 
@@ -618,6 +628,7 @@ export async function deleteEmployeeDocument(caller: Caller, documentId: string)
 
 export async function getDocumentStorageUsage(caller: Caller): Promise<DocumentStorageUsage> {
   await assertPermission(caller, HIRAHR_PERMISSIONS.keys["documents.manage"]);
-  const usedBytes = await getOrganizationStorageUsedBytes(caller);
-  return computeStorageUsage(usedBytes, config.storageQuotaBytes, config.documentMaxBytes);
+  const allowance = await getStorageAllowance(caller.organizationId);
+  const documentsBytes = await getOrganizationStorageUsedBytes(caller);
+  return computeStorageUsage(documentsBytes, allowance, config.documentMaxBytes);
 }

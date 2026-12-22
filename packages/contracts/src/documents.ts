@@ -146,9 +146,12 @@ export const DocumentsSummary = z.object({
 });
 export type DocumentsSummary = z.infer<typeof DocumentsSummary>;
 
+/** Miejsce na pliki firmy, wspólne dla wszystkich aplikacji (ADR-0121). */
 export const DocumentStorageUsage = z.object({
+  /** Pliki firmy we wszystkich aplikacjach; gdy `quotaBytes` jest puste, tylko dokumenty HiraHR. */
   usedBytes: z.number().int().min(0),
-  quotaBytes: z.number().int().min(1),
+  /** Limit firmy z Core; `null`, gdy Core nie odpowiada. Dokumenty są wtedy przyjmowane. */
+  quotaBytes: z.number().int().min(0).nullable(),
   maxFileBytes: z.number().int().min(1),
   usedRatio: z.number().min(0),
   state: StorageUsageState,

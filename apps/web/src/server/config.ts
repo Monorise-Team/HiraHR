@@ -47,8 +47,8 @@ export const MAX_ALLOWED_DOCUMENT_MAX_BYTES =
 /** Domyślny maksymalny rozmiar pojedynczego dokumentu: 25 MB. */
 export const DEFAULT_DOCUMENT_MAX_BYTES = 26_214_400;
 
-/** Domyślny limit miejsca na dokumenty firmy: 1 GB (do czasu limitów planów w Core, ADR-0058). */
-export const DEFAULT_STORAGE_QUOTA_BYTES = 1_073_741_824;
+/** Domyślny interwał przeliczania zużycia miejsca na pliki (24 h, K-22, ADR-0121). */
+export const DEFAULT_STORAGE_USAGE_INTERVAL_MS = 86_400_000;
 
 let documentMaxBytesClampWarned = false;
 
@@ -158,8 +158,8 @@ export const config = {
     }
     return configured;
   },
-  /** Limit miejsca na dokumenty jednej firmy w bajtach (domyślnie 1 GB, ADR-0058). */
-  get storageQuotaBytes() {
-    return parsePositiveSafeInt(process.env.HIRAHR_STORAGE_QUOTA_BYTES, DEFAULT_STORAGE_QUOTA_BYTES);
+  /** Interwał przeliczania zużycia miejsca na pliki w ms (domyślnie 86400000 = 24 h; 0 wyłącza). */
+  get storageUsageIntervalMs() {
+    return parseIntervalMs(process.env.HIRAHR_STORAGE_USAGE_INTERVAL_MS, DEFAULT_STORAGE_USAGE_INTERVAL_MS);
   },
 };

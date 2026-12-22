@@ -45,12 +45,15 @@ import {
   CORE_NOTIFICATIONS_SEND_SCOPE,
   CORE_PERMISSIONS_READ_SCOPE,
   CORE_PERMISSIONS_REGISTER_SCOPE,
+  CORE_USAGE_REPORT_SCOPE,
 } from "@/server/core-machine";
 import { getDb } from "@/server/db";
 import { buildDocumentStorageKey } from "@/server/document-helpers";
 import { generateKeyEntry } from "@/server/field-encryption";
 import { resetFileStorageClient } from "@/server/file-storage";
 import { invalidatePermissionCache } from "@/server/permissions";
+import { resetStorageLimitForTests } from "@/server/storage-limit";
+import { runStorageUsageJobOnce } from "@/server/storage-usage-job";
 import { createFakeCoreWithUnitsFetch } from "./helpers/fake-core-units";
 
 const API = "http://hira.localhost:3600";
@@ -232,6 +235,7 @@ beforeAll(async () => {
           CORE_EVENTS_PUBLISH_SCOPE,
           CORE_NOTIFICATIONS_SEND_SCOPE,
           CORE_AUDIT_WRITE_SCOPE,
+          CORE_USAGE_REPORT_SCOPE,
         ],
       },
     ],
@@ -254,13 +258,13 @@ beforeEach(() => {
   };
   delete process.env.HIRAHR_CORE_JWKS;
   delete process.env.HIRAHR_DOCUMENT_MAX_BYTES;
-  delete process.env.HIRAHR_STORAGE_QUOTA_BYTES;
 
   fakeCore.reset();
   setCoreRetryForTests(false);
   invalidatePermissionCache();
   invalidateDirectoryCache();
   resetMachineCoreTokenCache();
+  resetStorageLimitForTests();
   resetFileStorageClient();
 
   acme = fakeCore.organization({ name: "Acme", domain: "acme.test" });
@@ -304,6 +308,7 @@ beforeEach(() => {
 afterEach(async () => {
   await withUser(getDb(), { organizationId: acme.id, accountId: ewa.accountId }, async (tx) => {
     await tx.employeeDocument.deleteMany({});
+    await tx.documentOrganization.deleteMany({ where: { organizationId: acme.id } });
     await tx.employmentContract.deleteMany({});
   }).catch(() => undefined);
   await cleanupS3Prefix(acme.id).catch(() => undefined);
@@ -506,7 +511,7 @@ describe("akta osobowe: uprawnienia, szyfrowanie, dziennik i cykl życia dokumen
 
     // Limit miejsca firmy -> 409 STORAGE_QUOTA_EXCEEDED
     process.env.HIRAHR_DOCUMENT_MAX_BYTES = "1024";
-    process.env.HIRAHR_STORAGE_QUOTA_BYTES = String(SAMPLE_PDF.byteLength + 10);
+    fakeCore.setStorageLimit(acme.id, SAMPLE_PDF.byteLength + 10);
     const first = await callUpload(anna.employeeId, {
       token: await tokenFor(ewa),
       file: { bytes: SAMPLE_PDF, name: "pierwszy.pdf" },
@@ -632,7 +637,7 @@ describe("akta osobowe: uprawnienia, szyfrowanie, dziennik i cykl życia dokumen
   });
 
   it("przy dwóch równoczesnych dodaniach ponad limit miejsca jedno przechodzi, drugie dostaje 409 i nie zostawia pliku", async () => {
-    process.env.HIRAHR_STORAGE_QUOTA_BYTES = String(Math.floor(SAMPLE_PDF.length * 1.5));
+    fakeCore.setStorageLimit(acme.id, Math.floor(SAMPLE_PDF.length * 1.5));
     const token = await tokenFor(ewa);
     const results = await Promise.all(
       ["a.pdf", "b.pdf"].map((name) =>
@@ -649,6 +654,45 @@ describe("akta osobowe: uprawnienia, szyfrowanie, dziennik i cykl życia dokumen
       new ListObjectsV2Command({ Bucket: TEST_S3_BUCKET, Prefix: `documents/${acme.id}/` }),
     );
     expect(listed.Contents ?? []).toHaveLength(1);
+  });
+
+  it("liczy pliki innych aplikacji firmy, zgłasza Core swoją sumę i przyjmuje dokumenty przy awarii Core", async () => {
+    const GB = 1024 ** 3;
+    fakeCore.setProductUsage(acme.id, "kivotasks", 10 * GB - SAMPLE_PDF.byteLength);
+    const token = await tokenFor(ewa);
+    const upload = (name: string) =>
+      callUpload(anna.employeeId, { token, file: { bytes: SAMPLE_PDF, name }, category: "B" });
+
+    const accepted = await upload("miesci-sie.pdf");
+    expect(accepted.status).toBe(201);
+    const rejected = await upload("za-duzo.pdf");
+    expect(rejected.status).toBe(409);
+    expect(rejected.body.error.message).toBe(
+      "Firma wykorzystała miejsce na pliki (10 GB). Usuń niepotrzebne pliki albo poproś Ownera o więcej miejsca.",
+    );
+
+    // Przeliczenie raz na dobę bierze firmę z `document_organizations`
+    await runStorageUsageJobOnce({ organizationIds: [acme.id] });
+    expect(fakeCore.productUsage(acme.id, "hirahr")).toBe(SAMPLE_PDF.byteLength);
+
+    // Usunięcie dokumentu zgłasza zwolnione miejsce bez czekania na przeliczenie
+    resetStorageLimitForTests();
+    const documentId = accepted.body.data.id as string;
+    const deleted = await callJson(
+      documentByIdRoute.DELETE,
+      `/documents/${documentId}`,
+      { method: "DELETE", token },
+      { documentId },
+    );
+    expect(deleted.status).toBe(204);
+    await vi.waitFor(() => expect(fakeCore.productUsage(acme.id, "hirahr")).toBe(0));
+
+    // Core nie odpowiada: ważniejsze jest, żeby praca nie stanęła
+    resetStorageLimitForTests();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    fakeCore.setStorageLimit(acme.id, 1);
+    fakeCore.failNext("reportProductUsage", { networkError: true });
+    expect((await upload("awaria-core.pdf")).status).toBe(201);
   });
 
   it("plik podmieniony w magazynie (szyfrogram innej osoby) daje 500 bez wpisu w dzienniku, a inna firma dostaje 404", async () => {

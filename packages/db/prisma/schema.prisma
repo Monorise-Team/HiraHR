@@ -370,6 +370,16 @@ model EmployeeTimesheet {
   @@schema("public")
 }
 
+/// Firmy, które mają dokumenty (K-22, ADR-0121): tylko identyfikatory, bez danych firmowych i bez RLS.
+/// Przeliczenie zużycia miejsca raz na dobę bierze z niej firmy, a sumę plików liczy pod RLS każdej z nich.
+model DocumentOrganization {
+  organizationId String   @id @map("organization_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("document_organizations")
+  @@schema("public")
+}
+
 /// Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
 /// Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.
 model OutboxEvent {
