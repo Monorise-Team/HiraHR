@@ -39,6 +39,10 @@ import * as personDocumentsSummary from "@/app/api/v1/people/[employeeId]/docume
 import * as personLeaveBalance from "@/app/api/v1/people/[employeeId]/leave-balance/route";
 import * as personLeaveEntitlement from "@/app/api/v1/people/[employeeId]/leave-entitlements/[year]/route";
 import * as personAccessLog from "@/app/api/v1/people/[employeeId]/sensitive-access-log/route";
+import * as personTimesheet from "@/app/api/v1/people/[employeeId]/timesheets/[month]/route";
+import * as personTimesheets from "@/app/api/v1/people/[employeeId]/timesheets/route";
+import * as companyTimesheetsCsv from "@/app/api/v1/timesheets/[month]/csv/route";
+import * as companyTimesheets from "@/app/api/v1/timesheets/[month]/route";
 import * as personSensitive from "@/app/api/v1/people/[employeeId]/sensitive/route";
 import * as people from "@/app/api/v1/people/route";
 import * as positionById from "@/app/api/v1/positions/[positionId]/route";
@@ -48,6 +52,7 @@ import { route } from "@/server/api";
 import { requireUser } from "@/server/auth";
 import { resetMachineCoreTokenCache } from "@/server/core";
 import {
+  CORE_AUDIT_WRITE_SCOPE,
   CORE_DIRECTORY_READ_SCOPE,
   CORE_EVENTS_PUBLISH_SCOPE,
   CORE_EVENTS_READ_SCOPE,
@@ -105,6 +110,10 @@ const ROUTE_HANDLERS: Readonly<Record<string, NextRouteHandler>> = {
   "POST /api/v1/people/{employeeId}/documents": adapt(personDocuments.POST),
   "GET /api/v1/people/{employeeId}/documents-summary": adapt(personDocumentsSummary.GET),
   "GET /api/v1/documents/storage-usage": adapt(documentStorageUsage.GET),
+  "GET /api/v1/people/{employeeId}/timesheets": adapt(personTimesheets.GET),
+  "GET /api/v1/people/{employeeId}/timesheets/{month}": adapt(personTimesheet.GET),
+  "GET /api/v1/timesheets/{month}": adapt(companyTimesheets.GET),
+  "GET /api/v1/timesheets/{month}/csv": adapt(companyTimesheetsCsv.GET),
   "GET /api/v1/documents/{documentId}/content": adapt(documentContent.GET),
   "PATCH /api/v1/documents/{documentId}": adapt(documentById.PATCH),
   "DELETE /api/v1/documents/{documentId}": adapt(documentById.DELETE),
@@ -206,6 +215,7 @@ beforeAll(async () => {
           CORE_EVENTS_READ_SCOPE,
           CORE_EVENTS_PUBLISH_SCOPE,
           CORE_NOTIFICATIONS_SEND_SCOPE,
+          CORE_AUDIT_WRITE_SCOPE,
         ],
       },
     ],
@@ -236,10 +246,12 @@ await defineProductContractTests({
   routes: [
     // Trasa BFF `/me` zwraca profil i capabilities nawet przed włączeniem HiraHR i nie wymaga osobnego uprawnienia
     { method: "GET", path: "/api/v1/me", skipPermissionCheck: true, skipProductAccessCheck: true },
+    { method: "GET", path: "/api/v1/timesheets/2026-10" },
+    { method: "GET", path: "/api/v1/timesheets/2026-10/csv" },
   ],
   openApi: () => buildOpenApiDocument(),
   openApiOptions: {
-    rawResponseOperations: ["getDocumentContent"],
+    rawResponseOperations: ["getDocumentContent", "exportCompanyTimesheets"],
   },
 });
 

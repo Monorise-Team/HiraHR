@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { resetMachineCoreTokenCache, setCoreRetryForTests } from "@/server/core";
 import type { OrganizationDirectory } from "@/server/core-directory";
 import {
+  CORE_AUDIT_WRITE_SCOPE,
   CORE_DIRECTORY_READ_SCOPE,
   CORE_EVENTS_PUBLISH_SCOPE,
   CORE_EVENTS_READ_SCOPE,
@@ -506,6 +507,7 @@ describe("wysyłka powiadomień urlopowych przez MonoriseCore (integracja z atra
             CORE_EVENTS_READ_SCOPE,
             CORE_EVENTS_PUBLISH_SCOPE,
             CORE_NOTIFICATIONS_SEND_SCOPE,
+            CORE_AUDIT_WRITE_SCOPE,
           ],
         },
       ],

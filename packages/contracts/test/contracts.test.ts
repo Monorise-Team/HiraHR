@@ -33,7 +33,7 @@ const CoreRegisterRoleTemplatesRequest = z
 describe("manifest uprawnień HiraHR", () => {
   it("spełnia schemat manifestu z @monorise-team/permissions", () => {
     const parsed = permissionManifestSchema.parse(HIRAHR_PERMISSION_MANIFEST);
-    expect(parsed).toHaveLength(10);
+    expect(parsed).toHaveLength(11);
     expect(HIRAHR_PERMISSIONS.product).toBe("hirahr");
   });
 
@@ -48,9 +48,14 @@ describe("manifest uprawnień HiraHR", () => {
       "hirahr.leave.manage",
       "hirahr.documents.read",
       "hirahr.documents.manage",
+      "hirahr.timesheets.export",
       "hirahr.settings.manage",
     ]);
-    expect(HIRAHR_ORGANIZATION_ONLY_PERMISSIONS).toEqual(["hirahr.sensitive.read", "hirahr.sensitive.update"]);
+    expect(HIRAHR_ORGANIZATION_ONLY_PERMISSIONS).toEqual([
+      "hirahr.sensitive.read",
+      "hirahr.sensitive.update",
+      "hirahr.timesheets.export",
+    ]);
     for (const entry of HIRAHR_PERMISSION_MANIFEST) {
       expect(entry.key.startsWith("hirahr.")).toBe(true);
       expect(entry.description.length).toBeGreaterThan(10);
@@ -59,7 +64,12 @@ describe("manifest uprawnień HiraHR", () => {
 
   it("oznacza uprawnienia, które wymagają drugiego składnika logowania (ADR-0117)", () => {
     const mfa = HIRAHR_PERMISSION_MANIFEST.filter((entry) => entry.mfa === true).map((entry) => entry.key);
-    expect(mfa).toEqual(["hirahr.sensitive.read", "hirahr.sensitive.update", "hirahr.settings.manage"]);
+    expect(mfa).toEqual([
+      "hirahr.sensitive.read",
+      "hirahr.sensitive.update",
+      "hirahr.timesheets.export",
+      "hirahr.settings.manage",
+    ]);
     for (const entry of HIRAHR_PERMISSION_MANIFEST) {
       if (!mfa.includes(entry.key)) expect(entry).not.toHaveProperty("mfa");
     }
@@ -99,7 +109,7 @@ describe("gotowe role (szablony) HiraHR", () => {
       "hirahr.leave.approve",
     ]);
 
-    // Kadry mają wszystkie uprawnienia; dane wrażliwe działają tylko w zakresie całej firmy (ADR-0104)
+    // Kadry mają wszystkie uprawnienia; dane wrażliwe i zestawienie płacowe działają tylko w zakresie firmy
     expect(byKey.get("hirahr.hr")?.name).toBe("Kadry");
     expect([...(byKey.get("hirahr.hr")?.permissions ?? [])].sort()).toEqual(
       HIRAHR_PERMISSION_MANIFEST.map((entry) => entry.key).sort(),
@@ -134,6 +144,7 @@ describe("schematy kopert API i profilu Me", () => {
         readDocuments: false,
         manageDocuments: false,
         manageSettings: false,
+        exportTimesheets: false,
       },
     });
     expect(meParsed.apps).toEqual({ products: ["hirahr"], portal: false });
@@ -150,6 +161,7 @@ describe("schematy kopert API i profilu Me", () => {
       readDocuments: false,
       manageDocuments: false,
       manageSettings: false,
+      exportTimesheets: false,
     });
   });
 

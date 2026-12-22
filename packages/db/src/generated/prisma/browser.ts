@@ -89,6 +89,13 @@ export type CoreEmployeeSync = Prisma.CoreEmployeeSyncModel
  */
 export type EmploymentAnnouncement = Prisma.EmploymentAnnouncementModel
 /**
+ * Model EmployeeTimesheet
+ * Ewidencja czasu pracy: zatwierdzony w TimoTime miesiąc jednej osoby (K-11, ADR-0122). Zapisuje go tylko odbiór
+ * zdarzeń (`withOrganizationSystem`), a `resourceVersion` chroni przed spóźnionym starszym zdarzeniem.
+ * `REOPENED`: miesiąc czeka na ponowne zatwierdzenie, a `days` i `totals` są z zatwierdzenia, które już nie obowiązuje.
+ */
+export type EmployeeTimesheet = Prisma.EmployeeTimesheetModel
+/**
  * Model OutboxEvent
  * Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
  * Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.

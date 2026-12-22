@@ -3,9 +3,11 @@ import {
   coreEvents,
   createEventConsumer,
   createEventFeedPoller,
+  defineEventCatalog,
   type EventConsumer,
   type EventFeedPoller,
   type FeedPage,
+  timotimeEvents,
 } from "@monorise-team/events";
 import type { CoreClient } from "@monorise-team/sdk";
 import { HIRAHR_PERMISSIONS } from "@hirahr/contracts";
@@ -14,10 +16,14 @@ import { getMachineCoreClient } from "./core";
 import { getDb } from "./db";
 import { invalidatePermissionCache } from "./permissions";
 import { invalidateCompanyCalendarCache } from "./company-calendar";
+import { saveApprovedTimesheet, saveReopenedTimesheet, type TimesheetEventTx } from "./timesheet-events";
 
 const CORE_EVENT_CONSUMER_NAME = "hirahr";
 const CORE_FEED_CURSOR_ID = "core";
 const DEFAULT_FEED_LIMIT = 100;
+
+/** Zdarzenia Core oraz zatwierdzone miesiące czasu pracy z TimoTime (K-11, ADR-0122). */
+const HIRAHR_FEED_CATALOG = defineEventCatalog([...coreEvents.definitions, ...timotimeEvents.definitions]);
 
 /** Minimalny podzbiór klienta transakcji potrzebny odbiorcy zdarzeń (ułatwia wstrzyknięcie atrapy w testach). */
 export interface EventFeedTx {
@@ -25,6 +31,13 @@ export interface EventFeedTx {
     findUnique(args: { where: { consumer_eventId: { consumer: string; eventId: string } } }): Promise<unknown | null>;
     create(args: { data: { consumer: string; eventId: string; processedAt: Date } }): Promise<unknown>;
   };
+  /** Zapis miesięcy czasu pracy; atrapy w testach zdarzeń Core mogą go pominąć. */
+  $executeRaw?: TimesheetEventTx["$executeRaw"];
+}
+
+function requireTimesheetTx(tx: EventFeedTx): TimesheetEventTx {
+  if (!tx.$executeRaw) throw new Error("Klient transakcji kanału zdarzeń nie udostępnia $executeRaw");
+  return { $executeRaw: tx.$executeRaw.bind(tx) };
 }
 
 /** Minimalny podzbiór klienta bazy danych potrzebny kanałowi zdarzeń Core (bez danych firmowych i bez RLS). */
@@ -51,12 +64,13 @@ export interface CreateCoreEventPollerOptions {
 /**
  * Tworzy idempotentnego odbiorcę zdarzeń z MonoriseCore (`@monorise-team/events`).
  * Zapisuje przetworzone identyfikatory w `processed_events`, a po zdarzeniu zmiany uprawnień
- * natychmiast unieważnia pamięć podręczną migawek uprawnień dla firmy i konta.
+ * natychmiast unieważnia pamięć podręczną migawek uprawnień dla firmy i konta. Zatwierdzone i ponownie otwarte
+ * miesiące czasu pracy z TimoTime zapisuje w `employee_timesheets` w tej samej transakcji (`timesheet-events.ts`).
  */
 export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
-  return createEventConsumer<EventFeedTx, typeof coreEvents.definitions>({
+  return createEventConsumer<EventFeedTx, typeof HIRAHR_FEED_CATALOG.definitions>({
     consumer: CORE_EVENT_CONSUMER_NAME,
-    catalog: coreEvents,
+    catalog: HIRAHR_FEED_CATALOG,
     transaction: (work) => db.$transaction(work),
     processed: {
       isProcessed: async (tx, consumer, eventId) =>
@@ -84,6 +98,8 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
           accountId: event.resourceId,
         });
       },
+      "timotime.timesheet.approved": (event, { tx }) => saveApprovedTimesheet(requireTimesheetTx(tx), event),
+      "timotime.timesheet.reopened": (event, { tx }) => saveReopenedTimesheet(requireTimesheetTx(tx), event),
     },
   });
 }

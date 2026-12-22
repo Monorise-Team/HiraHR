@@ -8,6 +8,7 @@ import {
   type ApiResponse,
   type CalendarAbsence,
   type CompanyDaysOff,
+  type CompanyTimesheetMonth,
   type CreateContractInput,
   type CreateLeaveRequestInput,
   type CreatePositionInput,
@@ -17,6 +18,8 @@ import {
   type DocumentsSummary,
   type DocumentStorageUsage,
   type EmployeeDocument,
+  type EmployeeTimesheet,
+  type EmployeeTimesheetDetails,
   type EmploymentContract,
   type ErrorCode,
   type HiredEmployee,
@@ -32,6 +35,7 @@ import {
   type Position,
   type SensitiveAccessLogEntry,
   type SensitiveData,
+  type TimesheetExportQuery,
   type Unit,
   type UpdateContractInput,
   type UpdateDocumentInput,
@@ -82,6 +86,11 @@ function segment(value: string): string {
 /** Zwraca względny lub pełny adres pobierania zawartości dokumentu. */
 export function documentContentUrl(documentId: string, baseUrl = ""): string {
   return `${baseUrl}${API_PREFIX}/documents/${segment(documentId)}/content`;
+}
+
+/** Adres pobrania zestawienia czasu pracy firmy do CSV (przeglądarka pobiera plik z ciasteczkiem sesji). */
+export function timesheetCsvUrl(month: string, rows: TimesheetExportQuery["rows"], baseUrl = ""): string {
+  return `${baseUrl}${API_PREFIX}/timesheets/${segment(month)}/csv?rows=${rows}`;
 }
 
 function queryString(query: Record<string, unknown>): string {
@@ -150,6 +159,16 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
         ),
       createContract: (employeeId: string, input: CreateContractInput) =>
         request<EmploymentContract>("POST", `/people/${segment(employeeId)}/contracts`, input),
+    },
+    timesheets: {
+      /** Miesiące czasu pracy osoby z TimoTime, od najnowszego. */
+      list: (employeeId: string, query: CursorQuery = {}) =>
+        requestPage<EmployeeTimesheet>(`/people/${segment(employeeId)}/timesheets${queryString(query)}`),
+      get: (employeeId: string, month: string) =>
+        request<EmployeeTimesheetDetails>("GET", `/people/${segment(employeeId)}/timesheets/${segment(month)}`),
+      /** Zestawienie miesiąca firmy dla płac (`hirahr.timesheets.export`). */
+      company: (month: string) => request<CompanyTimesheetMonth>("GET", `/timesheets/${segment(month)}`),
+      csvUrl: (month: string, rows: TimesheetExportQuery["rows"] = "SUMMARY") => timesheetCsvUrl(month, rows, baseUrl),
     },
     contracts: {
       update: (contractId: string, input: UpdateContractInput) =>

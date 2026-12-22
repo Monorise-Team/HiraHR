@@ -410,6 +410,7 @@ export const ModelName = {
   DocumentAccessLog: 'DocumentAccessLog',
   CoreEmployeeSync: 'CoreEmployeeSync',
   EmploymentAnnouncement: 'EmploymentAnnouncement',
+  EmployeeTimesheet: 'EmployeeTimesheet',
   OutboxEvent: 'OutboxEvent'
 } as const
 
@@ -426,7 +427,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "position" | "employeeProfile" | "employmentContract" | "sensitiveAccessLog" | "leaveEntitlement" | "leaveRequest" | "employeeDocument" | "documentAccessLog" | "coreEmployeeSync" | "employmentAnnouncement" | "outboxEvent"
+    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "position" | "employeeProfile" | "employmentContract" | "sensitiveAccessLog" | "leaveEntitlement" | "leaveRequest" | "employeeDocument" | "documentAccessLog" | "coreEmployeeSync" | "employmentAnnouncement" | "employeeTimesheet" | "outboxEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1392,6 +1393,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    EmployeeTimesheet: {
+      payload: Prisma.$EmployeeTimesheetPayload<ExtArgs>
+      fields: Prisma.EmployeeTimesheetFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.EmployeeTimesheetFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeTimesheetPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.EmployeeTimesheetFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeTimesheetPayload>
+        }
+        findFirst: {
+          args: Prisma.EmployeeTimesheetFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeTimesheetPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.EmployeeTimesheetFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeTimesheetPayload>
+        }
+        findMany: {
+          args: Prisma.EmployeeTimesheetFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeTimesheetPayload>[]
+        }
+        create: {
+          args: Prisma.EmployeeTimesheetCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeTimesheetPayload>
+        }
+        createMany: {
+          args: Prisma.EmployeeTimesheetCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.EmployeeTimesheetCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeTimesheetPayload>[]
+        }
+        delete: {
+          args: Prisma.EmployeeTimesheetDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeTimesheetPayload>
+        }
+        update: {
+          args: Prisma.EmployeeTimesheetUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeTimesheetPayload>
+        }
+        deleteMany: {
+          args: Prisma.EmployeeTimesheetDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.EmployeeTimesheetUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.EmployeeTimesheetUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeTimesheetPayload>[]
+        }
+        upsert: {
+          args: Prisma.EmployeeTimesheetUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeTimesheetPayload>
+        }
+        aggregate: {
+          args: Prisma.EmployeeTimesheetAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateEmployeeTimesheet>
+        }
+        groupBy: {
+          args: Prisma.EmployeeTimesheetGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EmployeeTimesheetGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.EmployeeTimesheetCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EmployeeTimesheetCountAggregateOutputType> | number
+        }
+      }
+    }
     OutboxEvent: {
       payload: Prisma.$OutboxEventPayload<ExtArgs>
       fields: Prisma.OutboxEventFieldRefs
@@ -1704,6 +1779,24 @@ export const EmploymentAnnouncementScalarFieldEnum = {
 export type EmploymentAnnouncementScalarFieldEnum = (typeof EmploymentAnnouncementScalarFieldEnum)[keyof typeof EmploymentAnnouncementScalarFieldEnum]
 
 
+export const EmployeeTimesheetScalarFieldEnum = {
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  month: 'month',
+  state: 'state',
+  resourceVersion: 'resourceVersion',
+  revision: 'revision',
+  days: 'days',
+  totals: 'totals',
+  approvedAt: 'approvedAt',
+  reopenedAt: 'reopenedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EmployeeTimesheetScalarFieldEnum = (typeof EmployeeTimesheetScalarFieldEnum)[keyof typeof EmployeeTimesheetScalarFieldEnum]
+
+
 export const OutboxEventScalarFieldEnum = {
   id: 'id',
   organizationId: 'organizationId',
@@ -1926,6 +2019,20 @@ export type ListEnumDocumentLogActionFieldRefInput<$PrismaModel> = FieldRefInput
 
 
 /**
+ * Reference to a field of type 'TimesheetState'
+ */
+export type EnumTimesheetStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TimesheetState'>
+    
+
+
+/**
+ * Reference to a field of type 'TimesheetState[]'
+ */
+export type ListEnumTimesheetStateFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TimesheetState[]'>
+    
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -2102,6 +2209,7 @@ export type GlobalOmitConfig = {
   documentAccessLog?: Prisma.DocumentAccessLogOmit
   coreEmployeeSync?: Prisma.CoreEmployeeSyncOmit
   employmentAnnouncement?: Prisma.EmploymentAnnouncementOmit
+  employeeTimesheet?: Prisma.EmployeeTimesheetOmit
   outboxEvent?: Prisma.OutboxEventOmit
 }
 

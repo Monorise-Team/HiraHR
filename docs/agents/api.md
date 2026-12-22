@@ -67,6 +67,10 @@ Pliki są szyfrowane w aplikacji (AES-256-GCM, format `HRB1`) przed zapisem do m
 | `PATCH /api/v1/documents/{documentId}`              | `documents.manage` obejmujące osobę                      | Zmiana metadanych (`title`, `category`, `documentDate`, `visibleToEmployee`, `notes`) z wpisem `UPDATE` w dzienniku.                                                                                                                                                                                          |
 | `DELETE /api/v1/documents/{documentId}`             | `documents.manage` obejmujące osobę                      | Usunięcie rekordu i wpis `DELETE` w jednej transakcji, następnie usunięcie obiektu z S3 (best-effort); zwraca `204`.                                                                                                                                                                                          |
 
+## Trasy ewidencji czasu pracy (K-11, ADR-0122)
+
+Miesiące osoby, zestawienie firmy i CSV opisuje [timesheets.md](timesheets.md).
+
 ## Katalog tras i OpenAPI 3.1
 
 - Jednym źródłem prawdy dla OpenAPI jest `apps/web/src/server/routes.ts` połączony ze schematami Zod z `packages/contracts/src/index.ts`.
@@ -80,7 +84,8 @@ Pliki są szyfrowane w aplikacji (AES-256-GCM, format `HRB1`) przed zapisem do m
 - `packages/contracts/src/people.ts`: schematy kartoteki, walidacja `isValidPesel`, `peselBirthDate`, `isValidIban`, `normalizeIban`, reguły umów `contractViolations`.
 - `packages/contracts/src/leave.ts`: rodzaje i stany nieobecności, saldo, wniosek, kalendarz, zapytania i reguły (koniec po początku, urlop z puli w jednym roku, najwyżej rok w jednym wpisie, kalendarz do 62 dni).
 - `packages/contracts/src/documents.ts`: części akt `A`–`E` i `OTHER`, `DEFAULT_VISIBLE_TO_EMPLOYEE`, dozwolone typy MIME, `EmployeeDocument`, `DocumentsSummary`, `DocumentStorageUsage`, `UploadDocumentFields`, `UpdateDocumentInput` i `DocumentsQuery`.
-- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session.*`, `people.*` (lista, karta, zmiana, dane wrażliwe, dziennik, nowa umowa), `contracts.*`, `positions.*`, `units.list()`, `leave.*` (wnioski, decyzja, wycofanie, kalendarz, dni pracy, saldo, ustalenie salda) i `documents.*` (lista, podsumowanie, wysyłanie `FormData`, zmiana metadanych, usuwanie, zużycie miejsca, `contentUrl`); listy zwracają `{ items, nextCursor }`, a błędy `ApiError`.
+- `packages/contracts/src/timesheets.ts`: `TimesheetMonthKey`, miesiąc osoby z dniami, zestawienie firmy i zapytanie CSV.
+- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session.*`, `people.*` (lista, karta, zmiana, dane wrażliwe, dziennik, nowa umowa), `contracts.*`, `positions.*`, `units.list()`, `timesheets.*` (miesiące osoby, zestawienie firmy, adres CSV), `leave.*` (wnioski, decyzja, wycofanie, kalendarz, dni pracy, saldo, ustalenie salda) i `documents.*` (lista, podsumowanie, wysyłanie `FormData`, zmiana metadanych, usuwanie, zużycie miejsca, `contentUrl`); listy zwracają `{ items, nextCursor }`, a błędy `ApiError`.
 
 ## Zestawy testów
 
