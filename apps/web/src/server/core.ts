@@ -118,5 +118,9 @@ export async function getCurrentProfile(caller: Caller): Promise<Omit<Me, "capab
       id: me.organization.id,
       name: me.organization.name,
     },
+    apps: {
+      products: me.apps.products,
+      portal: me.apps.portal,
+    },
   };
 }
