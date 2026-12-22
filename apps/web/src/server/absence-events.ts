@@ -27,7 +27,8 @@ import { getDb } from "./db";
  * ponawiane cyklicznie z wykładniczym backoffem.
  */
 
-export const ABSENCE_EVENT_SOURCE = HIRAHR_PERMISSIONS.product;
+export const HIRAHR_EVENT_SOURCE = HIRAHR_PERMISSIONS.product;
+export const ABSENCE_EVENT_SOURCE = HIRAHR_EVENT_SOURCE;
 export const ABSENCE_RESOURCE_TYPE = "absence" as const;
 
 /** Maksymalna liczba kopert w jednym wywołaniu `publishProductEvents` (limit Core API = 50). */
@@ -208,6 +209,54 @@ export function resolveAbsenceEventSpec(input: RecordAbsenceTransitionInput): Ab
 }
 
 /**
+ * Wyznacza kolejny numer `resourceVersion` w `outbox_events` dla danego zasobu firmy.
+ */
+export async function nextOutboxResourceVersion(
+  tx: OutboxWriteTx,
+  organizationId: string,
+  resourceType: string,
+  resourceId: string,
+): Promise<number> {
+  const aggregate = await tx.outboxEvent.aggregate({
+    where: {
+      organizationId,
+      resourceType,
+      resourceId,
+    },
+    _max: { resourceVersion: true },
+  });
+  return (aggregate._max.resourceVersion ?? 0) + 1;
+}
+
+/**
+ * Zapisuje gotową kopertę zdarzenia produktu w `outbox_events` w bieżącej transakcji.
+ */
+export async function writeOutboxEnvelope(
+  tx: OutboxWriteTx,
+  organizationId: string,
+  envelope: EventEnvelope,
+): Promise<EventEnvelope> {
+  const record = toOutboxRecord(envelope);
+
+  await tx.outboxEvent.create({
+    data: {
+      id: record.id,
+      organizationId,
+      type: record.type,
+      version: record.version,
+      resourceType: record.resourceType,
+      resourceId: record.resourceId,
+      resourceVersion: record.resourceVersion,
+      payload: record.payload as Prisma.InputJsonObject,
+      occurredAt: record.occurredAt,
+      nextAttemptAt: record.occurredAt,
+    },
+  });
+
+  return envelope;
+}
+
+/**
  * Zapisuje w `outbox_events` (w bieżącej transakcji `withUser`) zdarzenie `hirahr.absence.approved`
  * albo `hirahr.absence.cancelled` z kolejnym numerem `resourceVersion` dla danej nieobecności.
  * Zwraca utworzoną kopertę albo `null`, gdy zmiana nie emituje zdarzenia.
@@ -219,15 +268,12 @@ export async function recordAbsenceTransition(
   const spec = resolveAbsenceEventSpec(input);
   if (!spec) return null;
 
-  const aggregate = await tx.outboxEvent.aggregate({
-    where: {
-      organizationId: spec.organizationId,
-      resourceType: ABSENCE_RESOURCE_TYPE,
-      resourceId: spec.resourceId,
-    },
-    _max: { resourceVersion: true },
-  });
-  const resourceVersion = (aggregate._max.resourceVersion ?? 0) + 1;
+  const resourceVersion = await nextOutboxResourceVersion(
+    tx,
+    spec.organizationId,
+    ABSENCE_RESOURCE_TYPE,
+    spec.resourceId,
+  );
   const occurredAt = input.occurredAt ?? new Date();
   const definition = spec.kind === "approved" ? hirahrAbsenceApproved : hirahrAbsenceCancelled;
   const envelope = definition.create({
@@ -244,24 +290,8 @@ export async function recordAbsenceTransition(
       endDate: spec.data.endDate,
     },
   });
-  const record = toOutboxRecord(envelope);
 
-  await tx.outboxEvent.create({
-    data: {
-      id: record.id,
-      organizationId: spec.organizationId,
-      type: record.type,
-      version: record.version,
-      resourceType: record.resourceType,
-      resourceId: record.resourceId,
-      resourceVersion: record.resourceVersion,
-      payload: record.payload as Prisma.InputJsonObject,
-      occurredAt: record.occurredAt,
-      nextAttemptAt: record.occurredAt,
-    },
-  });
-
-  return envelope;
+  return writeOutboxEnvelope(tx, spec.organizationId, envelope);
 }
 
 function isPermanentCoreRejection(error: unknown): error is CoreApiError {

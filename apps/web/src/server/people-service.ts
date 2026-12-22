@@ -41,7 +41,9 @@ import {
 } from "./people-access";
 import { pageByOffset } from "./pagination";
 import { assertProductAccess, canOrganizationWide, getPermissionSnapshot } from "./permissions";
+import { flushAbsenceOutbox } from "./absence-events";
 import { flushCoreEmployeeSync, scheduleCoreEmployeeSync } from "./core-employee-sync";
+import { recordEmploymentChanges } from "./employment-events";
 
 // ── Pomocnicze ──────────────────────────────────────────────────────────────
 
@@ -543,9 +545,11 @@ export async function createContract(caller: Caller, employeeId: string, raw: un
     });
     if (salaryEncrypted) await appendAccessLog(tx, caller, employeeId, "UPDATE", ["salary"]);
     await scheduleCoreEmployeeSync(tx, caller.organizationId, employeeId);
+    await recordEmploymentChanges(tx, caller.organizationId, employeeId);
     return created;
   });
   await flushCoreEmployeeSync(caller.organizationId);
+  await flushAbsenceOutbox({ organizationId: caller.organizationId });
   return toContractView(row, todayInPoland());
 }
 
@@ -623,9 +627,11 @@ export async function updateContract(caller: Caller, contractId: string, raw: un
     });
     if (salaryEncrypted !== undefined) await appendAccessLog(tx, caller, contract.employeeId, "UPDATE", ["salary"]);
     await scheduleCoreEmployeeSync(tx, caller.organizationId, contract.employeeId);
+    await recordEmploymentChanges(tx, caller.organizationId, contract.employeeId);
     return updated;
   });
   await flushCoreEmployeeSync(caller.organizationId);
+  await flushAbsenceOutbox({ organizationId: caller.organizationId });
   return toContractView(row, todayInPoland());
 }
 
@@ -638,8 +644,10 @@ export async function deleteContract(caller: Caller, contractId: string): Promis
     await tx.employmentContract.delete({ where: { id: contract.id } });
     if (contract.salaryEncrypted) await appendAccessLog(tx, caller, contract.employeeId, "UPDATE", ["salary"]);
     await scheduleCoreEmployeeSync(tx, caller.organizationId, contract.employeeId);
+    await recordEmploymentChanges(tx, caller.organizationId, contract.employeeId);
   });
   await flushCoreEmployeeSync(caller.organizationId);
+  await flushAbsenceOutbox({ organizationId: caller.organizationId });
 }
 
 // ── Jednostki ───────────────────────────────────────────────────────────────
