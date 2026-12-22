@@ -86,6 +86,7 @@ function call<P>(
 
 let fakeCore: FakeCore;
 let acme: FakeOrganizationBuilder;
+const organizations: string[] = [];
 let ewa: CreatedEmployeeWithAccount;
 let kasia: CreatedEmployeeWithAccount;
 let jan: CreatedEmployeeWithAccount;
@@ -135,10 +136,11 @@ async function cancel(actor: CreatedEmployeeWithAccount, requestId: string) {
   );
 }
 
+/** Zamyka zdarzenia tylko firm z tego pliku: inne pliki testów działają równolegle na tej samej bazie. */
 async function clearPendingOutboxRows(): Promise<void> {
   await withOutboxWorker(getDb(), (tx) =>
     tx.outboxEvent.updateMany({
-      where: { publishedAt: null, failedAt: null },
+      where: { organizationId: { in: organizations }, publishedAt: null, failedAt: null },
       data: { failedAt: new Date(), lastError: "Cleaned up by test harness" },
     }),
   );
@@ -187,6 +189,7 @@ beforeEach(async () => {
   await clearPendingOutboxRows();
 
   acme = fakeCore.organization({ name: "Acme", domain: "acme.test" });
+  organizations.push(acme.id);
   acme.grantEntitlement("hirahr");
   acme.grantEntitlement("timotime");
 

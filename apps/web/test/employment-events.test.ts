@@ -71,10 +71,11 @@ function callerFor(employee: CreatedEmployeeWithAccount): Caller {
   };
 }
 
+/** Zamyka zdarzenia tylko firm z tego pliku: inne pliki testów działają równolegle na tej samej bazie. */
 async function clearPendingOutboxRows(): Promise<void> {
   await withOutboxWorker(getDb(), (tx) =>
     tx.outboxEvent.updateMany({
-      where: { publishedAt: null, failedAt: null },
+      where: { organizationId: { in: organizations }, publishedAt: null, failedAt: null },
       data: { failedAt: new Date(), lastError: "Cleaned up by test harness" },
     }),
   );
