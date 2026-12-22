@@ -66,6 +66,8 @@ export const ModelName = {
   EmploymentAnnouncement: 'EmploymentAnnouncement',
   EmployeeTimesheet: 'EmployeeTimesheet',
   DocumentOrganization: 'DocumentOrganization',
+  PersonRemoval: 'PersonRemoval',
+  PersonRemovalFile: 'PersonRemovalFile',
   OutboxEvent: 'OutboxEvent'
 } as const
 
@@ -308,6 +310,28 @@ export const DocumentOrganizationScalarFieldEnum = {
 } as const
 
 export type DocumentOrganizationScalarFieldEnum = (typeof DocumentOrganizationScalarFieldEnum)[keyof typeof DocumentOrganizationScalarFieldEnum]
+
+
+export const PersonRemovalScalarFieldEnum = {
+  requestId: 'requestId',
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  retainedUntil: 'retainedUntil',
+  confirmedAt: 'confirmedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type PersonRemovalScalarFieldEnum = (typeof PersonRemovalScalarFieldEnum)[keyof typeof PersonRemovalScalarFieldEnum]
+
+
+export const PersonRemovalFileScalarFieldEnum = {
+  storageKey: 'storageKey',
+  requestId: 'requestId',
+  organizationId: 'organizationId',
+  createdAt: 'createdAt'
+} as const
+
+export type PersonRemovalFileScalarFieldEnum = (typeof PersonRemovalFileScalarFieldEnum)[keyof typeof PersonRemovalFileScalarFieldEnum]
 
 
 export const OutboxEventScalarFieldEnum = {

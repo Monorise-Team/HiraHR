@@ -263,9 +263,11 @@ describe("RLS tabel kartoteki (etap 1, ADR-0104)", () => {
         tx.sensitiveAccessLog.update({ where: { id: entry.id }, data: { fields: ["salary"] } }),
       ),
     ).rejects.toThrow();
-    await expect(
-      withUser(db, anna, (tx) => tx.sensitiveAccessLog.delete({ where: { id: entry.id } })),
-    ).rejects.toThrow();
+    // Usunąć wpis może tylko zlecenie usunięcia danych osoby (K-26)
+    await withUser(db, anna, async (tx) => {
+      expect((await tx.sensitiveAccessLog.deleteMany({ where: { id: entry.id } })).count).toBe(0);
+      expect(await tx.sensitiveAccessLog.count({ where: { id: entry.id } })).toBe(1);
+    });
     // Wpis w imieniu innej osoby odrzuca polityka RLS
     await expect(
       withUser(db, anna, (tx) =>
@@ -325,13 +327,12 @@ describe("RLS i ograniczenia tabel urlopów (etap 2, ADR-0104)", () => {
     expect(rows).toHaveLength(STAGE2_TABLES.length);
     for (const row of rows) expect(row).toMatchObject({ relrowsecurity: true, relforcerowsecurity: true });
 
-    const privileges = await db.$queryRaw<{ table: string; canDelete: boolean; canTruncate: boolean }[]>`
+    const privileges = await db.$queryRaw<{ table: string; canTruncate: boolean }[]>`
       SELECT relname AS "table",
-             has_table_privilege(current_user, oid, 'DELETE') AS "canDelete",
              has_table_privilege(current_user, oid, 'TRUNCATE') AS "canTruncate"
       FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname = ANY(${[...STAGE2_TABLES]})
     `;
-    for (const row of privileges) expect(row).toMatchObject({ canDelete: false, canTruncate: false });
+    for (const row of privileges) expect(row).toMatchObject({ canTruncate: false });
   });
 
   it("izoluje salda i wnioski między firmami, a bez kontekstu nie zwraca nic", async () => {
@@ -349,6 +350,13 @@ describe("RLS i ograniczenia tabel urlopów (etap 2, ADR-0104)", () => {
     await leave(anna, { start: "2027-02-01", end: "2027-02-05" });
     expect(await withUser(db, anna, (tx) => tx.leaveEntitlement.count())).toBe(1);
     expect(await withUser(db, anna, (tx) => tx.leaveRequest.count())).toBe(1);
+    // Usunąć saldo i wniosek może tylko zlecenie usunięcia danych osoby (K-26)
+    await withUser(db, anna, async (tx) => {
+      expect((await tx.leaveEntitlement.deleteMany({ where: { employeeId: annaEmployee } })).count).toBe(0);
+      expect((await tx.leaveRequest.deleteMany({ where: { employeeId: annaEmployee } })).count).toBe(0);
+      expect(await tx.leaveEntitlement.count()).toBe(1);
+      expect(await tx.leaveRequest.count()).toBe(1);
+    });
     expect(await withUser(db, celina, (tx) => tx.leaveEntitlement.count())).toBe(0);
     expect(await withUser(db, celina, (tx) => tx.leaveRequest.count())).toBe(0);
     expect(await db.leaveRequest.count()).toBe(0);
@@ -445,7 +453,7 @@ describe("RLS i ograniczenia tabel akt osobowych (etap 3, ADR-0104)", () => {
       ORDER BY relname
     `;
     expect(privileges).toEqual([
-      { table: "document_access_log", canSelect: true, canInsert: true, canUpdate: false, canDelete: false },
+      { table: "document_access_log", canSelect: true, canInsert: true, canUpdate: false, canDelete: true },
       { table: "employee_documents", canSelect: true, canInsert: true, canUpdate: true, canDelete: true },
     ]);
   });
@@ -574,15 +582,16 @@ describe("RLS i ograniczenia tabel akt osobowych (etap 3, ADR-0104)", () => {
     expect(await withUser(db, celina, (tx) => tx.documentAccessLog.count({ where: { id: entry.id } }))).toBe(0);
     expect(await db.documentAccessLog.count({ where: { id: entry.id } })).toBe(0);
 
-    // Rola aplikacji nie może zmienić ani usunąć wpisu dziennika
+    // Rola aplikacji nie może zmienić wpisu dziennika, a usunąć może go tylko zlecenie usunięcia danych osoby (K-26)
     await expect(
       withUser(db, anna, (tx) =>
         tx.documentAccessLog.update({ where: { id: entry.id }, data: { documentTitle: "Zmieniony" } }),
       ),
     ).rejects.toThrow();
-    await expect(
-      withUser(db, anna, (tx) => tx.documentAccessLog.delete({ where: { id: entry.id } })),
-    ).rejects.toThrow();
+    await withUser(db, anna, async (tx) => {
+      expect((await tx.documentAccessLog.deleteMany({ where: { id: entry.id } })).count).toBe(0);
+      expect(await tx.documentAccessLog.count({ where: { id: entry.id } })).toBe(1);
+    });
 
     // Wpis w imieniu innej osoby odrzuca polityka RLS (actor_account_id = current_account_id())
     await expect(
@@ -941,12 +950,11 @@ describe("RLS i ograniczenia ewidencji czasu pracy (integracja K-11, ADR-0122)",
   } as const;
 
   it("zapisuje tylko proces firmy bez osoby, czyta tylko ta firma, a nikt nie usuwa", async () => {
-    const [table] = await db.$queryRaw<{ enabled: boolean; forced: boolean; canDelete: boolean }[]>`
-      SELECT relrowsecurity AS enabled, relforcerowsecurity AS forced,
-             has_table_privilege(current_user, oid, 'DELETE') AS "canDelete"
+    const [table] = await db.$queryRaw<{ enabled: boolean; forced: boolean }[]>`
+      SELECT relrowsecurity AS enabled, relforcerowsecurity AS forced
       FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname = 'employee_timesheets'
     `;
-    expect(table).toEqual({ enabled: true, forced: true, canDelete: false });
+    expect(table).toEqual({ enabled: true, forced: true });
 
     // Osoba z tej samej firmy i proces innej firmy nie zapiszą miesiąca
     await expect(withUser(db, anna, (tx) => tx.employeeTimesheet.create({ data: approved }))).rejects.toThrow();
@@ -966,6 +974,15 @@ describe("RLS i ograniczenia ewidencji czasu pracy (integracja K-11, ADR-0122)",
       tx.employeeTimesheet.updateMany({ where: { employeeId }, data: { revision: 9 } }),
     );
     expect(changed.count).toBe(0);
+    // Usunąć miesiąc może tylko zlecenie usunięcia danych osoby (K-26)
+    expect((await withUser(db, anna, (tx) => tx.employeeTimesheet.deleteMany({ where: { employeeId } }))).count).toBe(
+      0,
+    );
+    expect(
+      (await withOrganizationSystem(db, acme, (tx) => tx.employeeTimesheet.deleteMany({ where: { employeeId } })))
+        .count,
+    ).toBe(0);
+    expect(await withUser(db, anna, count)).toBe(1);
   });
 
   it("odrzuca niepełne zatwierdzenie i zły miesiąc (CHECK)", async () => {

@@ -102,6 +102,16 @@ export type EmployeeTimesheet = Prisma.EmployeeTimesheetModel
  */
 export type DocumentOrganization = Prisma.DocumentOrganizationModel
 /**
+ * Model PersonRemoval
+ * Zlecenie usunięcia danych osoby z Core (K-26, ADR-0120): tylko identyfikatory i daty, bez RLS.
+ */
+export type PersonRemoval = Prisma.PersonRemovalModel
+/**
+ * Model PersonRemovalFile
+ * Kolejka plików do usunięcia z magazynu S3 po usunięciu wiersza dokumentu (K-26, ADR-0120): tylko identyfikatory, bez RLS.
+ */
+export type PersonRemovalFile = Prisma.PersonRemovalFileModel
+/**
  * Model OutboxEvent
  * Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
  * Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.
