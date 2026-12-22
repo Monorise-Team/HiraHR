@@ -6,6 +6,7 @@ import { ApiFailure } from "./api";
 import type { Caller } from "./auth";
 import { config } from "./config";
 import {
+  CORE_DATA_REQUESTS_WRITE_SCOPE,
   CORE_EMPLOYEES_SYNC_SCOPE,
   CORE_MACHINE_SCOPES,
   CORE_USAGE_REPORT_SCOPE,
@@ -62,6 +63,28 @@ export function getUsageCoreClient(): CoreClient {
   });
 }
 
+/** Osobny token z samym `core:data_requests.write` do potwierdzania usunięcia danych osób (ADR-0120). */
+const dataRequestsTokenProvider = createMachineTokenProvider({
+  getConfig: () => ({
+    coreAuthUrl: config.coreAuthUrl,
+    coreApiUrl: config.coreApiUrl,
+    clientId: config.oauthClientId,
+    clientSecret: config.oauthClientSecret,
+  }),
+  scope: CORE_DATA_REQUESTS_WRITE_SCOPE,
+});
+
+/**
+ * Klient Core do potwierdzania usunięcia danych osób (ADR-0120). Zakres `core:data_requests.write` ma osobny token,
+ * więc jego brak w Core nie odbiera HiraHR pozostałych uprawnień. Zlecenia ponawia `createPersonRemovals`.
+ */
+export function getDataRequestsCoreClient(): CoreClient {
+  return createCoreClient({
+    baseUrl: config.coreApiUrl,
+    getAccessToken: () => dataRequestsTokenProvider.getAccessToken(),
+  });
+}
+
 /**
  * Domyślna polityka ponawiania żądań do Core API przy chwilowych błędach sieci, 429 oraz 502/503/504.
  * Pozwala przetrwać krótkie niedostępności MonoriseCore bez przerywania żądania użytkownika.
@@ -111,6 +134,7 @@ export function resetMachineCoreTokenCache(): void {
   machineTokenProvider.clear();
   employeesSyncTokenProvider.clear();
   usageTokenProvider.clear();
+  dataRequestsTokenProvider.clear();
 }
 
 /**

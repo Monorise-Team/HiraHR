@@ -11,11 +11,13 @@ import {
 } from "@monorise-team/events";
 import type { CoreClient } from "@monorise-team/sdk";
 import { HIRAHR_PERMISSIONS } from "@hirahr/contracts";
+import type { Tx } from "@hirahr/db";
 import { config } from "./config";
 import { getMachineCoreClient } from "./core";
 import { getDb } from "./db";
 import { invalidatePermissionCache } from "./permissions";
 import { invalidateCompanyCalendarCache } from "./company-calendar";
+import { removePersonInTx } from "./person-removals";
 import { saveApprovedTimesheet, saveReopenedTimesheet, type TimesheetEventTx } from "./timesheet-events";
 
 const CORE_EVENT_CONSUMER_NAME = "hirahr";
@@ -31,8 +33,9 @@ export interface EventFeedTx {
     findUnique(args: { where: { consumer_eventId: { consumer: string; eventId: string } } }): Promise<unknown | null>;
     create(args: { data: { consumer: string; eventId: string; processedAt: Date } }): Promise<unknown>;
   };
-  /** Zapis miesięcy czasu pracy; atrapy w testach zdarzeń Core mogą go pominąć. */
-  $executeRaw?: TimesheetEventTx["$executeRaw"];
+  /** Zapis miesięcy czasu pracy i usuwanie danych osoby; atrapy w testach zdarzeń Core mogą je pominąć. */
+  $executeRaw?: Tx["$executeRaw"];
+  $queryRaw?: Tx["$queryRaw"];
 }
 
 function requireTimesheetTx(tx: EventFeedTx): TimesheetEventTx {
@@ -97,6 +100,22 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
           organizationId: event.organizationId ?? undefined,
           accountId: event.resourceId,
         });
+      },
+      "organization.employee.anonymized": async (event, { tx }) => {
+        if (!event.organizationId || event.source !== "core" || event.resourceType !== "employee") return;
+        if (!tx.$executeRaw || !tx.$queryRaw) {
+          throw new Error("Klient transakcji kanału zdarzeń nie pozwala usunąć danych osoby");
+        }
+        await removePersonInTx(
+          { $executeRaw: tx.$executeRaw.bind(tx), $queryRaw: tx.$queryRaw.bind(tx) },
+          {
+            requestId: event.data.requestId,
+            organizationId: event.organizationId,
+            employeeId: event.resourceId,
+            accountId: event.data.accountId,
+          },
+          new Date(event.occurredAt),
+        );
       },
       "timotime.timesheet.approved": (event, { tx }) => saveApprovedTimesheet(requireTimesheetTx(tx), event),
       "timotime.timesheet.reopened": (event, { tx }) => saveReopenedTimesheet(requireTimesheetTx(tx), event),
