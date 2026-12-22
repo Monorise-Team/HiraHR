@@ -8,6 +8,7 @@ import { LeaveView } from "./components/LeaveView";
 import { PeopleView } from "./components/PeopleView";
 import { PersonView } from "./components/PersonView";
 import { SettingsView } from "./components/SettingsView";
+import { TimesheetsView } from "./components/TimesheetsView";
 import { LoadErrorView, LoadingView, NoAccessView, SignedOutView } from "./SignedOutView";
 import {
   AUTH_ERROR_MESSAGES,
@@ -236,6 +237,10 @@ function HiraHRContent() {
         capabilities={capabilities}
         units={units}
       />
+    );
+  } else if (activeView === "timesheets" && capabilities.exportTimesheets) {
+    content = (
+      <TimesheetsView key={refreshKey} client={client} month={route.month} canOpenPeople={capabilities.readEmployees} />
     );
   } else {
     content = (

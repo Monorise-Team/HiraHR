@@ -4,11 +4,13 @@ import {
   DEFAULT_NO_ACCESS_MESSAGE,
   SETTINGS_HASHES,
   normalizeAppPathname,
+  parseRouteFromHash,
   parseSettingsSection,
   parseViewFromHash,
   resolveAccessDenialMessage,
   sanitizeReturnTo,
   switchAccountHref,
+  timesheetsHash,
   visibleSettingsSections,
 } from "@/app/app/app-views";
 
@@ -44,6 +46,19 @@ describe("rozpoznawanie widoku z fragmentu adresu (hash)", () => {
     expect(parseViewFromHash(" #WYGLAD ")).toBe("settings");
     expect(parseViewFromHash("#stanowiska")).toBe("settings");
     expect(parseViewFromHash("#ustawieniax")).toBe("profile");
+  });
+});
+
+describe("zestawienie czasu pracy", () => {
+  it("adres niesie miesiąc, a błędny miesiąc otwiera domyślny", () => {
+    expect(parseRouteFromHash(timesheetsHash("2026-10"))).toEqual({
+      view: "timesheets",
+      employeeId: null,
+      month: "2026-10",
+    });
+    expect(parseRouteFromHash("#czas-pracy")).toEqual({ view: "timesheets", employeeId: null, month: null });
+    expect(parseRouteFromHash("#czas-pracy/2026-13")).toEqual({ view: "timesheets", employeeId: null, month: null });
+    expect(parseRouteFromHash("#czas-pracyx").view).toBe("profile");
   });
 });
 
@@ -141,10 +156,10 @@ describe("trasy kartoteki", () => {
     const { parseRouteFromHash, personHash } = await import("@/app/app/app-views");
     const id = "01a20ff0-0000-7000-8000-00000000e001";
     expect(personHash(id)).toBe(`#osoba/${id}`);
-    expect(parseRouteFromHash(`#osoba/${id}`)).toEqual({ view: "person", employeeId: id });
-    expect(parseRouteFromHash("#osoba/nie-uuid")).toEqual({ view: "people", employeeId: null });
-    expect(parseRouteFromHash("#ustawienia/stanowiska")).toEqual({ view: "settings", employeeId: null });
-    expect(parseRouteFromHash("")).toEqual({ view: "profile", employeeId: null });
+    expect(parseRouteFromHash(`#osoba/${id}`)).toEqual({ view: "person", employeeId: id, month: null });
+    expect(parseRouteFromHash("#osoba/nie-uuid")).toEqual({ view: "people", employeeId: null, month: null });
+    expect(parseRouteFromHash("#ustawienia/stanowiska")).toEqual({ view: "settings", employeeId: null, month: null });
+    expect(parseRouteFromHash("")).toEqual({ view: "profile", employeeId: null, month: null });
   });
 
   it("formatuje umowy, wynagrodzenia, adresy i rachunki po polsku", async () => {
