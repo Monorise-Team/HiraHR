@@ -80,6 +80,18 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
   - Po odebraniu `organization.permissions.changed` natychmiast wywołuje `invalidatePermissionCache({ organizationId, accountId })`.
   - Ograniczenie: pamięć podręczna uprawnień działa w pamięci pojedynczego procesu; przed skalowaniem na wiele instancji potrzebna będzie wspólna pamięć podręczna albo kursor na instancję.
 
+## Ogłoszenia zatrudnienia (integracja K-07, ADR-0123)
+
+HiraHR ogłasza początek i koniec zatrudnienia pracownika innym produktom (np. KivoTasks do list wdrożenia i odejścia) zdarzeniami `hirahr.employment.starting` i `hirahr.employment.ending` przez wspólny outbox (`public.outbox_events`, `resourceType: "employment"`).
+
+- **Ciągłe zatrudnienie (`src/server/employment-events-helpers.ts`):** kolejne umowy jednej osoby łączą się w jedno zatrudnienie, gdy przerwa między nimi nie przekracza 14 dni kalendarzowych (albo się nakładają). Stały identyfikator zatrudnienia to `id` wiersza w `employment_announcements` (wysyłany jako `resourceId`); zmiana dat go nie zmienia, a powrót po dłuższej przerwie tworzy nowe zatrudnienie.
+- **Kiedy wysyłamy zdarzenia:**
+  - start zatrudnienia ogłaszamy od razu po zapisie umowy, chyba że zaczął się dawniej niż 14 dni temu (uzupełnianie starych umów niczego nie wysyła; start już ogłoszony zostaje ogłoszony),
+  - koniec zatrudnienia ogłasza proces w tle najwcześniej 30 dni przed ostatnim dniem pracy (`next_check_on = ostatni_dzień - 30`), a nieogłoszonego końca starszego niż 14 dni nie wysyłamy,
+  - przedłużenie, umowa bezterminowa albo usunięcie umowy wycofuje wcześniej ogłoszone daty (`cancelled: true`). W obrębie jednego zatrudnienia `starting` zawsze poprzedza `ending`.
+- **Minimum danych:** koperta zawiera wyłącznie `employeeId`, jedną datę (`startDate` albo `lastDay`) i `cancelled` — nigdy rodzaju umowy, stanowiska, wynagrodzenia, imion ani adresów e-mail. Ta sama zasada obowiązuje w logach błędów (`describeOutboxError`).
+- **Zapis i proces w tle (`src/server/employment-events.ts`):** `recordEmploymentChanges` działa w tej samej transakcji co `createContract`, `updateContract` i `deleteContract` w `people-service.ts`, pod blokadą doradczą per osoba (`pg_advisory_xact_lock` po zapisie umowy). Wspólny zapis koperty do `outbox_events` został wydzielony z `absence-events.ts` (`nextOutboxResourceVersion`, `writeOutboxEnvelope`). Po zatwierdzeniu transakcji wywoływane jest `flushAbsenceOutbox({ organizationId })`. `runEmploymentAnnouncements` sprawdza wiersze z `next_check_on <= dzisiaj` przez `withOutboxWorker` i uzgadnia każdą osobę w osobnej transakcji `withOrganizationSystem` (błąd jednej osoby nie zatrzymuje reszty), a `startEmploymentAnnouncementsPolling()` z odstępem `config.outboxIntervalMs` jest uruchamiane w `src/instrumentation.ts`.
+
 ## Powłoka aplikacji (`apps/web/src/app/app/`)
 
 - Korzysta wyłącznie z `@monorise-team/ui` i tokenów `@monorise-team/tokens` (ADR-0091).

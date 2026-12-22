@@ -81,6 +81,14 @@ export type DocumentAccessLog = Prisma.DocumentAccessLogModel
  */
 export type CoreEmployeeSync = Prisma.CoreEmployeeSyncModel
 /**
+ * Model EmploymentAnnouncement
+ * Ogłoszony stan zatrudnienia pracownika (K-07, ADR-0123): identyfikator zatrudnienia (`id` = `resourceId`
+ * zdarzeń `hirahr.employment.starting` i `hirahr.employment.ending`), ogłoszone daty oraz dzień ponownego
+ * sprawdzenia końca zatrudnienia. Kolumna `contract_id` celowo nie ma klucza obcego, żeby wiersz przetrwał
+ * usunięcie umowy i pozwolił wysłać wycofanie.
+ */
+export type EmploymentAnnouncement = Prisma.EmploymentAnnouncementModel
+/**
  * Model OutboxEvent
  * Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
  * Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.

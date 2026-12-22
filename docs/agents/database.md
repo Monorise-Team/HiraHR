@@ -48,6 +48,18 @@ Obie tabele mają `ENABLE` + `FORCE ROW LEVEL SECURITY` z polityką `organizatio
 | `employee_documents`  | `SELECT, INSERT, UPDATE, DELETE` | Metadane dokumentów w częściach `A`–`E` i `OTHER`: tytuł, oczyszczona nazwa pliku, wykryty typ MIME, rozmiar (CHECK 1 B–100 MB), SHA-256, unikalny `storage_key`, `encryption_key_id`, data dokumentu, `visible_to_employee`, uwagi, autor. |
 | `document_access_log` | `SELECT, INSERT`                 | Dziennik operacji na aktach (`UPLOAD`, `DOWNLOAD`, `UPDATE`, `DELETE`), tylko do dopisywania; polityka RLS wymaga `actor_account_id = current_account_id()`.                                                                                |
 
+## Tabela integracji K-07: ogłoszenia zatrudnienia (`20261222190000_employment_announcements`)
+
+Migracja zakłada tabelę `public.employment_announcements`, która przechowuje identyfikator każdego ciągłego zatrudnienia (`id`, wysyłany jako `resourceId` zdarzeń `hirahr.employment.starting` i `hirahr.employment.ending`), ostatnio ogłoszone daty (`announced_start_date`, `announced_last_day`) oraz dzień ponownego sprawdzenia końca zatrudnienia (`next_check_on`).
+
+| Tabela                     | Prawa `hira_hr_app`              | Przeznaczenie                                                                                                                                                                                                                                                       |
+| -------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `employment_announcements` | `SELECT, INSERT, UPDATE, DELETE` | Ogłoszony stan zatrudnienia (`organization_id`, `employee_id`, `contract_id`, `announced_start_date`, `announced_last_day`, `next_check_on`). Indeksy na `(organization_id, employee_id)` i `(next_check_on)`. CHECK: `announced_last_day >= announced_start_date`. |
+
+- **Brak klucza obcego na `contract_id` (celowo):** wiersz musi przetrwać usunięcie umowy, aby można było wysłać wycofanie (`cancelled: true`) wcześniej ogłoszonych dat.
+- **RLS i rola procesu w tle:** tabela ma `ENABLE` + `FORCE ROW LEVEL SECURITY` z polityką `organization_isolation` oraz `worker_read` (`FOR SELECT USING (is_outbox_worker())`), dokładnie jak `core_employee_sync`. Uprawnienia procesu w tle na `employment_contracts` nie są rozszerzane.
+- **Uzupełnienie (backfill):** w tej samej migracji każda osoba z umową o `end_date >= CURRENT_DATE` bez istniejącego wiersza dostaje jeden wiersz wskazujący umowę z najpóźniejszą datą końca, bez ogłoszonych dat i z `next_check_on = CURRENT_DATE`, żeby istniejące umowy terminowe również ogłosiły swój koniec w odpowiednim czasie. Z uwagi na `FORCE ROW LEVEL SECURITY` operacja jest objęta tymczasowym `NO FORCE` i przywróceniem `FORCE` na obu tabelach.
+
 ## Funkcje pomocnicze RLS i `withUser`
 
 Migracja początkowa definiuje dwie stabilne funkcje SQL odczytujące zmienne lokalne transakcji:
