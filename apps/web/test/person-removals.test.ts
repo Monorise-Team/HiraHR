@@ -159,17 +159,20 @@ describe("obsługa zdarzeń dla usuniętych osób", () => {
   it("timesheet-events pomija po cichu osobę PURGED, a zapisuje miesiąc dla RETAINED", async () => {
     const organizationId = uuidv7();
     const employeeId = uuidv7();
-    const days = [
-      {
-        date: "2026-11-02",
-        workMinutes: 480,
-        normMinutes: 480,
+    const days = Array.from({ length: 30 }, (_, index) => {
+      const date = `2026-11-${String(index + 1).padStart(2, "0")}`;
+      const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+      const dayOff = weekday === 0 || weekday === 6;
+      return {
+        date,
+        workMinutes: dayOff ? 0 : 480,
+        normMinutes: dayOff ? 0 : 480,
         overtimeMinutes: 0,
         nightMinutes: 0,
-        dayOff: false,
+        dayOff,
         absent: false,
-      },
-    ];
+      };
+    });
     const approvedEvent = timotimeTimesheetApproved.create({
       id: uuidv7(),
       source: "timotime",

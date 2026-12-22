@@ -618,17 +618,20 @@ describe("Usunięcie danych osoby", () => {
     // Spóźniony miesiąc czasu pracy dla całkowicie usuniętej osoby jest pomijany po cichu
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const consumer = createCoreEventConsumer(getDb());
-    const days = [
-      {
-        date: "2026-11-02",
-        workMinutes: 480,
-        normMinutes: 480,
+    const days = Array.from({ length: 30 }, (_, index) => {
+      const date = `2026-11-${String(index + 1).padStart(2, "0")}`;
+      const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+      const dayOff = weekday === 0 || weekday === 6;
+      return {
+        date,
+        workMinutes: dayOff ? 0 : 480,
+        normMinutes: dayOff ? 0 : 480,
         overtimeMinutes: 0,
         nightMinutes: 0,
-        dayOff: false,
+        dayOff,
         absent: false,
-      },
-    ];
+      };
+    });
     await consumer.handle({
       ...timotimeTimesheetApproved.create({
         id: uuidv7(),
