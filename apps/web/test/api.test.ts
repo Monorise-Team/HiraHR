@@ -242,6 +242,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
         jobTitle: "Specjalistka logistyki",
       },
       organization: { id: acme.id, name: "Acme" },
+      apps: { products: ["hirahr"], portal: false },
       capabilities: {
         hasProductAccess: true,
         readEmployees: true,

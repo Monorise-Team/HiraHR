@@ -84,7 +84,7 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
 
 - Korzysta wyłącznie z `@monorise-team/ui` i tokenów `@monorise-team/tokens` (ADR-0091).
 - `HiraHRApp.tsx`: zarządza stanem sesji (`LoadingView`, `SignedOutView` z bezpiecznym powrotem `sanitizeReturnTo`, `LoadErrorView`, `NoAccessView`) i wyborem widoku z fragmentu URL (`app-views.ts`: `#moj-profil`, `#ludzie`, `#urlopy`, `#wyglad`). Do aplikacji wystarcza dostęp do produktu (samoobsługa).
-- `HiraHRShell.tsx`: `AppShell`, zwijany `SidebarShell`, paleta poleceń `⌘K` (`CommandPalette`), pomoc skrótów (`ShortcutsHelp` pod `?`) i skróty `g p` (Mój profil), `g l` (Ludzie), `g u` (Urlopy), `g w` (Wygląd).
+- `HiraHRShell.tsx`: `AppShell`, zwijany `SidebarShell` z przełącznikiem aplikacji (`AppSwitcher` z `@monorise-team/ui`, adresy z `app-links.ts` przez `@monorise-team/config/apps`, ukryty w podglądzie — ADR-0097 i ADR-0118), paleta poleceń `⌘K` (`CommandPalette`), pomoc skrótów (`ShortcutsHelp` pod `?`) i skróty `g p` (Mój profil), `g l` (Ludzie), `g u` (Urlopy), `g w` (Wygląd).
 - „Ludzie” widać z `employees.read`, „Stanowiska” z `settings.manage`, „Urlopy” każda osoba z dostępem do produktu, a „Wygląd” (`AppearanceView.tsx`) udostępnia ustawienia motywu (`AppearanceControls`).
 
 ## Polecenia robocze

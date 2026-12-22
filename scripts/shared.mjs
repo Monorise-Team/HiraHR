@@ -10,7 +10,7 @@
  * Wymaga tokenu do GitHub Packages w zmiennej GITHUB_PACKAGES_TOKEN (zob. README).
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = join(import.meta.dirname, "..");
@@ -30,7 +30,13 @@ if (!version) throw new Error(`Nie znaleziono wersji @monorise-team/* dla „${t
 
 const files = [
   "package.json",
-  ...["apps", "packages"].flatMap((dir) => readdirSync(join(root, dir)).map((name) => `${dir}/${name}/package.json`)),
+  ...["apps", "packages"]
+    .filter((dir) => existsSync(join(root, dir)))
+    .flatMap((dir) =>
+      readdirSync(join(root, dir), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && existsSync(join(root, dir, entry.name, "package.json")))
+        .map((entry) => `${dir}/${entry.name}/package.json`),
+    ),
 ];
 let changed = 0;
 for (const file of files) {

@@ -13,6 +13,7 @@ const SAMPLE_ME: Me = {
   account: { id: "acc-1", email: "anna@acme.test" },
   employee: { id: "emp-1", firstName: "Anna", lastName: "Nowak", fullName: "Anna Nowak", jobTitle: null },
   organization: { id: "org-1", name: "Acme" },
+  apps: { products: ["hirahr"], portal: false },
   capabilities: {
     hasProductAccess: true,
     readEmployees: true,

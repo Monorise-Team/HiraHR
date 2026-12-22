@@ -235,6 +235,8 @@ function HiraHRContent() {
     <HiraHRShell
       organizationName={me.organization.name}
       personName={me.employee.fullName}
+      email={me.account.email}
+      apps={me.apps}
       capabilities={capabilities}
       view={activeView}
       busy={busy}

@@ -220,9 +220,10 @@ export const ROUTES = {
     tag: "Session",
     summary: "Zalogowana osoba, firma i możliwości w HiraHR",
     description:
-      "Zwraca profil osoby i firmy pobrany z MonoriseCore (`GET /core/v1/me`) oraz pole `capabilities` wyliczone " +
-      "z migawki uprawnień produktu `hirahr`. Dostępne wyłącznie przez sesję BFF przeglądarki (ciasteczko); " +
-      "wywołania z tokenem Bearer otrzymują `403 PERMISSION_DENIED`, bo profil osoby i firmy pobierają bezpośrednio z Core API.",
+      "Zwraca profil osoby i firmy oraz pole `apps` (`products`, `portal` dla przełącznika aplikacji, ADR-0118) " +
+      "pobrane z MonoriseCore (`GET /core/v1/me`), a także pole `capabilities` wyliczone z migawki uprawnień " +
+      "produktu `hirahr`. Dostępne wyłącznie przez sesję BFF przeglądarki (ciasteczko); wywołania z tokenem " +
+      "Bearer otrzymują `403 PERMISSION_DENIED`, bo profil osoby i firmy pobierają bezpośrednio z Core API.",
     auth: "session",
     successStatus: 200,
     envelope: true,
