@@ -63,6 +63,7 @@ export const ModelName = {
   EmployeeDocument: 'EmployeeDocument',
   DocumentAccessLog: 'DocumentAccessLog',
   CoreEmployeeSync: 'CoreEmployeeSync',
+  EmploymentAnnouncement: 'EmploymentAnnouncement',
   OutboxEvent: 'OutboxEvent'
 } as const
 
@@ -264,6 +265,21 @@ export const CoreEmployeeSyncScalarFieldEnum = {
 } as const
 
 export type CoreEmployeeSyncScalarFieldEnum = (typeof CoreEmployeeSyncScalarFieldEnum)[keyof typeof CoreEmployeeSyncScalarFieldEnum]
+
+
+export const EmploymentAnnouncementScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  contractId: 'contractId',
+  announcedStartDate: 'announcedStartDate',
+  announcedLastDay: 'announcedLastDay',
+  nextCheckOn: 'nextCheckOn',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EmploymentAnnouncementScalarFieldEnum = (typeof EmploymentAnnouncementScalarFieldEnum)[keyof typeof EmploymentAnnouncementScalarFieldEnum]
 
 
 export const OutboxEventScalarFieldEnum = {

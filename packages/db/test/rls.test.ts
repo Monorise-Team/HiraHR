@@ -788,3 +788,140 @@ describe("RLS i ograniczenia tabeli outboxu zdarzeń (integracja K-05, ADR-0045,
     ).rejects.toThrow();
   });
 });
+
+describe("RLS i ograniczenia tabeli ogłoszeń zatrudnienia (integracja K-07, ADR-0123)", () => {
+  const annaEmployee = uuidv7();
+  const celinaEmployee = uuidv7();
+
+  it("tabela employment_announcements ma włączone i wymuszone RLS oraz pełne prawa CRUD dla hira_hr_app", async () => {
+    const rows = await db.$queryRaw<{ relname: string; relrowsecurity: boolean; relforcerowsecurity: boolean }[]>`
+      SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace AND relname = 'employment_announcements'
+    `;
+    expect(rows).toEqual([{ relname: "employment_announcements", relrowsecurity: true, relforcerowsecurity: true }]);
+
+    const privileges = await db.$queryRaw<
+      { table: string; canSelect: boolean; canInsert: boolean; canUpdate: boolean; canDelete: boolean }[]
+    >`
+      SELECT relname AS "table",
+             has_table_privilege(current_user, oid, 'SELECT') AS "canSelect",
+             has_table_privilege(current_user, oid, 'INSERT') AS "canInsert",
+             has_table_privilege(current_user, oid, 'UPDATE') AS "canUpdate",
+             has_table_privilege(current_user, oid, 'DELETE') AS "canDelete"
+      FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname = 'employment_announcements'
+    `;
+    expect(privileges).toEqual([
+      { table: "employment_announcements", canSelect: true, canInsert: true, canUpdate: true, canDelete: true },
+    ]);
+  });
+
+  it("izoluje wiersze między firmami, a withOutboxWorker widzi tylko ogłoszenia bez dostępu do zapisu i umów", async () => {
+    const acmeAnnouncementId = uuidv7();
+    const globexAnnouncementId = uuidv7();
+    const acmeContractId = uuidv7();
+    const globexContractId = uuidv7();
+
+    await withUser(db, anna, async (tx) => {
+      await tx.employmentContract.create({
+        data: {
+          id: acmeContractId,
+          organizationId: acme,
+          employeeId: annaEmployee,
+          type: "FIXED_TERM",
+          startDate: new Date("2026-01-01"),
+          endDate: new Date("2027-06-30"),
+          fteNumerator: 1,
+          fteDenominator: 1,
+          createdByAccountId: anna.accountId,
+        },
+      });
+      await tx.employmentAnnouncement.create({
+        data: {
+          id: acmeAnnouncementId,
+          organizationId: acme,
+          employeeId: annaEmployee,
+          contractId: acmeContractId,
+          announcedStartDate: new Date("2026-01-01"),
+          nextCheckOn: new Date("2027-05-31"),
+        },
+      });
+    });
+
+    await withUser(db, celina, (tx) =>
+      tx.employmentAnnouncement.create({
+        data: {
+          id: globexAnnouncementId,
+          organizationId: globex,
+          employeeId: celinaEmployee,
+          contractId: globexContractId,
+          announcedStartDate: new Date("2026-02-01"),
+        },
+      }),
+    );
+
+    const ids = [acmeAnnouncementId, globexAnnouncementId];
+    // W kontekście firmy widać tylko własne ogłoszenia; bez kontekstu nic
+    expect(await withUser(db, anna, (tx) => tx.employmentAnnouncement.count({ where: { id: { in: ids } } }))).toBe(1);
+    expect(await withUser(db, celina, (tx) => tx.employmentAnnouncement.count({ where: { id: { in: ids } } }))).toBe(1);
+    expect(await db.employmentAnnouncement.count({ where: { id: { in: ids } } })).toBe(0);
+
+    // Próba zapisu ogłoszenia dla innej firmy jest odrzucana przez RLS
+    await expect(
+      withUser(db, anna, (tx) =>
+        tx.employmentAnnouncement.create({
+          data: {
+            id: uuidv7(),
+            organizationId: globex,
+            employeeId: celinaEmployee,
+            contractId: uuidv7(),
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+
+    // Proces w tle widzi wiersze obu firm przez worker_read, ale nie może ich zmieniać, dodawać ani usuwać
+    const workerRows = await withOutboxWorker(db, (tx) =>
+      tx.employmentAnnouncement.findMany({ where: { id: { in: ids } }, orderBy: { id: "asc" } }),
+    );
+    expect(workerRows).toHaveLength(2);
+
+    await expect(
+      withOutboxWorker(db, (tx) =>
+        tx.employmentAnnouncement.create({
+          data: {
+            id: uuidv7(),
+            organizationId: acme,
+            employeeId: annaEmployee,
+            contractId: uuidv7(),
+          },
+        }),
+      ),
+    ).rejects.toThrow();
+
+    const workerUpdated = await withOutboxWorker(db, (tx) =>
+      tx.employmentAnnouncement.updateMany({
+        where: { id: acmeAnnouncementId },
+        data: { nextCheckOn: null },
+      }),
+    );
+    expect(workerUpdated.count).toBe(0);
+
+    const workerDeleted = await withOutboxWorker(db, (tx) =>
+      tx.employmentAnnouncement.deleteMany({ where: { id: acmeAnnouncementId } }),
+    );
+    expect(workerDeleted.count).toBe(0);
+
+    // Rola procesu w tle nadal NIE ma wglądu w umowy
+    expect(await withOutboxWorker(db, (tx) => tx.employmentContract.count())).toBe(0);
+
+    // Po wyjściu z withOutboxWorker kontekst nie przecieka
+    expect(await db.employmentAnnouncement.count({ where: { id: { in: ids } } })).toBe(0);
+
+    // Sprzątanie wierszy testowych
+    await withUser(db, anna, async (tx) => {
+      await tx.employmentAnnouncement.deleteMany({ where: { id: acmeAnnouncementId } });
+      await tx.employmentContract.deleteMany({ where: { id: acmeContractId } });
+    });
+    await withUser(db, celina, (tx) => tx.employmentAnnouncement.deleteMany({ where: { id: globexAnnouncementId } }));
+  });
+});

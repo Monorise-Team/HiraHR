@@ -138,4 +138,58 @@ describe("Separacja firm w bazie danych (checkTenantIsolation, ADR-0037)", () =>
 
     expect(result.passed, formatViolations(result.violations)).toBe(true);
   });
+
+  it("employment_announcements: firma B nigdy nie odczytuje ogłoszeń zatrudnienia firmy A przez politykę RLS", async () => {
+    const actorsByTenant = new Map<string, Actor>();
+    const seededIds: string[] = [];
+
+    const actorFor = (tenantId: string): Actor => {
+      let actor = actorsByTenant.get(tenantId);
+      if (!actor) {
+        actor = { organizationId: tenantId, accountId: uuidv7() };
+        actorsByTenant.set(tenantId, actor);
+      }
+      return actor;
+    };
+
+    const result = await checkTenantIsolation({
+      seedAsTenant: async (tenantId) => {
+        const actor = actorFor(tenantId);
+        const id = uuidv7();
+        seededIds.push(id);
+        await withUser(db, actor, (tx) =>
+          tx.employmentAnnouncement.create({
+            data: {
+              id,
+              organizationId: actor.organizationId,
+              employeeId: uuidv7(),
+              contractId: uuidv7(),
+              announcedStartDate: new Date("2098-12-07T00:00:00.000Z"),
+            },
+          }),
+        );
+      },
+      readAsTenant: async (tenantId) => {
+        const actor = actorFor(tenantId);
+        return withUser(db, actor, (tx) =>
+          tx.employmentAnnouncement.findMany({
+            where: { id: { in: seededIds } },
+            select: { id: true, organizationId: true },
+          }),
+        );
+      },
+      cleanup: async ({ tenantAId, tenantBId }) => {
+        for (const tenantId of [tenantAId, tenantBId]) {
+          const actor = actorsByTenant.get(tenantId);
+          if (actor) {
+            await withUser(db, actor, (tx) =>
+              tx.employmentAnnouncement.deleteMany({ where: { id: { in: seededIds } } }),
+            );
+          }
+        }
+      },
+    });
+
+    expect(result.passed, formatViolations(result.violations)).toBe(true);
+  });
 });
