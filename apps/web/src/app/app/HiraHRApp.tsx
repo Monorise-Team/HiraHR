@@ -3,19 +3,21 @@
 import { ApiError, createClient, type Me, type Unit } from "@hirahr/client";
 import { productThemes, ThemeProvider, ToastProvider } from "@monorise-team/ui";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { AppearanceView } from "./AppearanceView";
 import { HiraHRShell } from "./HiraHRShell";
 import { LeaveView } from "./components/LeaveView";
 import { PeopleView } from "./components/PeopleView";
 import { PersonView } from "./components/PersonView";
-import { PositionsView } from "./components/PositionsView";
+import { SettingsView } from "./components/SettingsView";
 import { LoadErrorView, LoadingView, NoAccessView, SignedOutView } from "./SignedOutView";
 import {
   AUTH_ERROR_MESSAGES,
+  SETTINGS_HASHES,
   VIEW_HASHES,
   parseRouteFromHash,
+  parseSettingsSection,
   resolveAccessDenialMessage,
   type AppView,
+  type SettingsSection,
 } from "./app-views";
 
 function subscribeHash(onStoreChange: () => void): () => void {
@@ -156,6 +158,10 @@ function HiraHRContent() {
     }
   }, []);
 
+  const openSettings = useCallback((section: SettingsSection) => {
+    window.location.hash = SETTINGS_HASHES[section];
+  }, []);
+
   const dismissActionError = useCallback(() => {
     setActionError(null);
   }, []);
@@ -198,8 +204,16 @@ function HiraHRContent() {
   const activeView = route.view;
 
   let content: ReactNode;
-  if (activeView === "appearance") {
-    content = <AppearanceView />;
+  if (activeView === "settings") {
+    content = (
+      <SettingsView
+        key={refreshKey}
+        client={client}
+        capabilities={capabilities}
+        section={parseSettingsSection(hash, capabilities)}
+        onSectionChange={openSettings}
+      />
+    );
   } else if (activeView === "person" && route.employeeId) {
     content = (
       <PersonView
@@ -212,8 +226,6 @@ function HiraHRContent() {
     );
   } else if (activeView === "people" && capabilities.readEmployees) {
     content = <PeopleView key={refreshKey} client={client} units={units} canHire={capabilities.hireEmployees} />;
-  } else if (activeView === "positions" && capabilities.manageSettings) {
-    content = <PositionsView key={refreshKey} client={client} />;
   } else if (activeView === "leave") {
     content = (
       <LeaveView
@@ -243,6 +255,7 @@ function HiraHRContent() {
       actionError={actionError}
       onDismissActionError={dismissActionError}
       onNavigate={navigateTo}
+      onOpenSettings={openSettings}
       onRefresh={handleRefreshClick}
       onSignOut={handleSignOutClick}
     >

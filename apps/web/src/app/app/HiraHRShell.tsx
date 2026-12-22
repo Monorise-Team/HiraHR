@@ -31,12 +31,13 @@ import {
   LogOut,
   Palette,
   RefreshCw,
+  Settings,
   UserRound,
   Users,
 } from "lucide-react";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { appSwitchHref } from "./app-links";
-import { VIEW_HASHES, switchAccountHref, type AppView } from "./app-views";
+import { VIEW_HASHES, switchAccountHref, type AppView, type SettingsSection } from "./app-views";
 
 export interface HiraHRShellProps {
   organizationName: string;
@@ -49,6 +50,7 @@ export interface HiraHRShellProps {
   actionError: string | null;
   onDismissActionError: () => void;
   onNavigate: (view: AppView) => void;
+  onOpenSettings: (section: SettingsSection) => void;
   onRefresh: () => void;
   onSignOut: () => void;
   children: ReactNode;
@@ -69,6 +71,7 @@ export function HiraHRShell({
   actionError,
   onDismissActionError,
   onNavigate,
+  onOpenSettings,
   onRefresh,
   onSignOut,
   children,
@@ -85,9 +88,10 @@ export function HiraHRShell({
       { shortcut: "g p", handler: () => onNavigate("profile") },
       { shortcut: "g l", handler: () => onNavigate("people") },
       { shortcut: "g u", handler: () => onNavigate("leave") },
-      { shortcut: "g w", handler: () => onNavigate("appearance") },
+      { shortcut: "g o", handler: () => onNavigate("settings") },
+      { shortcut: "g w", handler: () => onOpenSettings("appearance") },
     ],
-    [onNavigate],
+    [onNavigate, onOpenSettings],
   );
 
   useHotkeys(hotkeys, { ignoreWhenModalOpen: true });
@@ -110,17 +114,6 @@ export function HiraHRShell({
         keywords: ["ludzie", "pracownicy", "kartoteki", "kadry", "people"],
         onSelect: () => onNavigate("people"),
       },
-      ...(capabilities.manageSettings
-        ? [
-            {
-              id: "go-positions",
-              label: "Stanowiska",
-              icon: <Briefcase size={16} aria-hidden />,
-              keywords: ["stanowiska", "ustawienia", "katalog", "positions"],
-              onSelect: () => onNavigate("positions"),
-            },
-          ]
-        : []),
       {
         id: "go-leave",
         label: "Urlopy",
@@ -130,13 +123,32 @@ export function HiraHRShell({
         onSelect: () => onNavigate("leave"),
       },
       {
+        id: "go-settings",
+        label: "Ustawienia",
+        icon: <Settings size={16} aria-hidden />,
+        shortcut: "g o",
+        keywords: ["ustawienia", "opcje", "konfiguracja", "settings"],
+        onSelect: () => onNavigate("settings"),
+      },
+      {
         id: "go-appearance",
         label: "Wygląd",
         icon: <Palette size={16} aria-hidden />,
         shortcut: "g w",
         keywords: ["wyglad", "motyw", "ciemny", "jasny", "tapeta", "ustawienia"],
-        onSelect: () => onNavigate("appearance"),
+        onSelect: () => onOpenSettings("appearance"),
       },
+      ...(capabilities.manageSettings
+        ? [
+            {
+              id: "go-positions",
+              label: "Stanowiska",
+              icon: <Briefcase size={16} aria-hidden />,
+              keywords: ["stanowiska", "ustawienia", "katalog", "positions"],
+              onSelect: () => onOpenSettings("positions"),
+            },
+          ]
+        : []),
       {
         id: "go-shortcuts",
         label: "Skróty klawiszowe",
@@ -178,7 +190,7 @@ export function HiraHRShell({
       { id: "go", label: "Przejdź do", items: goItems },
       { id: "actions", label: "Działania", items: actionItems },
     ];
-  }, [busy, capabilities.manageSettings, handleSwitchAccount, onNavigate, onRefresh, onSignOut]);
+  }, [busy, capabilities.manageSettings, handleSwitchAccount, onNavigate, onOpenSettings, onRefresh, onSignOut]);
 
   const shortcutCategories = useMemo<ShortcutHelpCategory[]>(
     () => [
@@ -195,6 +207,7 @@ export function HiraHRShell({
           { label: "Mój profil", shortcut: "g p" },
           { label: "Ludzie", shortcut: "g l" },
           { label: "Urlopy", shortcut: "g u" },
+          { label: "Ustawienia", shortcut: "g o" },
           { label: "Wygląd", shortcut: "g w" },
         ],
       },
@@ -230,14 +243,6 @@ export function HiraHRShell({
             label="Urlopy"
             active={view === "leave"}
           />
-          {capabilities.manageSettings ? (
-            <SidebarLink
-              href={VIEW_HASHES.positions}
-              icon={<Briefcase aria-hidden />}
-              label="Stanowiska"
-              active={view === "positions"}
-            />
-          ) : null}
         </SidebarNav>
       </SidebarShell>
 
@@ -320,10 +325,10 @@ function SidebarFooter({
   return (
     <div className={cn("flex w-full flex-col gap-1", collapsed && "items-center")}>
       <SidebarLink
-        href={VIEW_HASHES.appearance}
-        icon={<Palette aria-hidden />}
-        label="Wygląd"
-        active={view === "appearance"}
+        href={VIEW_HASHES.settings}
+        icon={<Settings aria-hidden />}
+        label="Ustawienia"
+        active={view === "settings"}
       />
       <SidebarItem
         icon={<ArrowLeftRight aria-hidden />}

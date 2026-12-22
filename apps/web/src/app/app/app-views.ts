@@ -1,20 +1,50 @@
 import type { Capabilities } from "@hirahr/client";
 
-export type AppView = "profile" | "people" | "person" | "leave" | "positions" | "appearance";
+export type AppView = "profile" | "people" | "person" | "leave" | "settings";
+
+/** Sekcje „Ustawień”: „Wygląd” ma każda osoba, „Stanowiska” tylko z uprawnieniem do ustawień firmy. */
+export type SettingsSection = "appearance" | "positions";
 
 export const VIEW_HASHES: Record<AppView, string> = {
   profile: "#moj-profil",
   people: "#ludzie",
   person: "#osoba",
   leave: "#urlopy",
-  positions: "#stanowiska",
-  appearance: "#wyglad",
+  settings: "#ustawienia",
+};
+
+export const SETTINGS_HASHES: Record<SettingsSection, string> = {
+  appearance: "#ustawienia/wyglad",
+  positions: "#ustawienia/stanowiska",
+};
+
+/** Adresy sprzed wspólnej zakładki „Ustawienia”; działają dalej (zakładki w przeglądarce, stare linki). */
+const LEGACY_SETTINGS_HASHES: Record<string, SettingsSection> = {
+  "#wyglad": "appearance",
+  "#stanowiska": "positions",
 };
 
 export interface AppRoute {
   readonly view: AppView;
   /** Pracownik Core dla widoku karty osoby (`#osoba/<id>`). */
   readonly employeeId: string | null;
+}
+
+/** Sekcje „Ustawień”, które widzi osoba z tymi uprawnieniami, w kolejności na ekranie. */
+export function visibleSettingsSections(capabilities: Pick<Capabilities, "manageSettings">): SettingsSection[] {
+  return capabilities.manageSettings ? ["appearance", "positions"] : ["appearance"];
+}
+
+/** Sekcja „Ustawień” z adresu. Nieznana albo niedostępna dla tej osoby wraca do „Wyglądu”. */
+export function parseSettingsSection(
+  hash: string,
+  capabilities: Pick<Capabilities, "manageSettings">,
+): SettingsSection {
+  const normalized = hash.trim().toLowerCase();
+  const section =
+    LEGACY_SETTINGS_HASHES[normalized] ??
+    (Object.keys(SETTINGS_HASHES) as SettingsSection[]).find((key) => SETTINGS_HASHES[key] === normalized);
+  return section && visibleSettingsSections(capabilities).includes(section) ? section : "appearance";
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,15 +90,15 @@ export function resolveAccessDenialMessage(capabilities: Capabilities): string |
 }
 
 /**
- * Zamienia fragment adresu (`#moj-profil`, `#ludzie`, `#urlopy`, `#wyglad`) na aktywny widok aplikacji.
+ * Zamienia fragment adresu (`#moj-profil`, `#ludzie`, `#urlopy`, `#ustawienia/…`) na aktywny widok aplikacji.
  * Nieznany albo pusty fragment wraca do widoku „Mój profil”.
  */
 export function parseViewFromHash(hash: string): AppView {
   const normalized = hash.trim().toLowerCase();
-  if (normalized === VIEW_HASHES.appearance) return "appearance";
+  if (normalized === VIEW_HASHES.settings || normalized.startsWith(`${VIEW_HASHES.settings}/`)) return "settings";
+  if (normalized in LEGACY_SETTINGS_HASHES) return "settings";
   if (normalized === VIEW_HASHES.people) return "people";
   if (normalized === VIEW_HASHES.leave) return "leave";
-  if (normalized === VIEW_HASHES.positions) return "positions";
   return "profile";
 }
 

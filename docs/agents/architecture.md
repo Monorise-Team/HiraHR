@@ -35,7 +35,7 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
 - **Katalog Core (`src/server/core-directory.ts`):** pracownicy i ich członkostwa w jednostkach z `directory/employees` i `directory/unit-members` (token maszynowy), w pamięci 60 s z jednym pobraniem naraz na firmę. Błąd Core daje `503` i nie trafia do pamięci (fail-closed), bo od członkostw zależy widoczność kartotek. Nazwy jednostek: `GET /core/v1/units` w imieniu osoby (tylko sesja przeglądarki).
 - **Dostęp (`src/server/people-access.ts`):** sama osoba zawsze widzi swoją kartę; `employees.read`/`update` obejmuje osobę przy zakresie firmy, przy zakresie jednostek, gdy osoba jest członkiem jednej z nich (poddrzewo z migawki), albo przy `RESOURCE` z jej `employeeId`. Dane wrażliwe: sama osoba (odczyt) albo `sensitive.*` w zakresie całej firmy.
 - **Serwisy:** `people-service.ts` (lista, karta, kartoteka, dane wrażliwe z dziennikiem, umowy, jednostki), `positions-service.ts`, `pagination.ts`.
-- **Interfejs:** `components/PeopleView.tsx` (lista z wyszukiwaniem i filtrem jednostki), `components/PersonView.tsx` (karta, także „Mój profil”) z `ContractsSection.tsx` i `SensitiveSection.tsx` (dane ukryte do kliknięcia „Pokaż”, dziennik), `components/PositionsView.tsx`; pomocnicze `people-ui.ts` i `api-errors.ts`. Trasy widoków: `#moj-profil`, `#ludzie`, `#osoba/<id>`, `#urlopy`, `#stanowiska`, `#wyglad`.
+- **Interfejs:** `components/PeopleView.tsx` (lista z wyszukiwaniem i filtrem jednostki), `components/PersonView.tsx` (karta, także „Mój profil”) z `ContractsSection.tsx` i `SensitiveSection.tsx` (dane ukryte do kliknięcia „Pokaż”, dziennik), `components/PositionsView.tsx`; pomocnicze `people-ui.ts` i `api-errors.ts`. Trasy widoków: `#moj-profil`, `#ludzie`, `#osoba/<id>`, `#urlopy`, `#ustawienia/wyglad`, `#ustawienia/stanowiska`.
 
 ## Urlopy i nieobecności (etap 2)
 
@@ -83,9 +83,10 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
 ## Powłoka aplikacji (`apps/web/src/app/app/`)
 
 - Korzysta wyłącznie z `@monorise-team/ui` i tokenów `@monorise-team/tokens` (ADR-0091).
-- `HiraHRApp.tsx`: zarządza stanem sesji (`LoadingView`, `SignedOutView` z bezpiecznym powrotem `sanitizeReturnTo`, `LoadErrorView`, `NoAccessView`) i wyborem widoku z fragmentu URL (`app-views.ts`: `#moj-profil`, `#ludzie`, `#urlopy`, `#wyglad`). Do aplikacji wystarcza dostęp do produktu (samoobsługa).
-- `HiraHRShell.tsx`: `AppShell`, zwijany `SidebarShell` z przełącznikiem aplikacji (`AppSwitcher` z `@monorise-team/ui`, adresy z `app-links.ts` przez `@monorise-team/config/apps`, ukryty w podglądzie — ADR-0097 i ADR-0118), paleta poleceń `⌘K` (`CommandPalette`), pomoc skrótów (`ShortcutsHelp` pod `?`) i skróty `g p` (Mój profil), `g l` (Ludzie), `g u` (Urlopy), `g w` (Wygląd).
-- „Ludzie” widać z `employees.read`, „Stanowiska” z `settings.manage`, „Urlopy” każda osoba z dostępem do produktu, a „Wygląd” (`AppearanceView.tsx`) udostępnia ustawienia motywu (`AppearanceControls`).
+- `HiraHRApp.tsx`: zarządza stanem sesji (`LoadingView`, `SignedOutView` z bezpiecznym powrotem `sanitizeReturnTo`, `LoadErrorView`, `NoAccessView`) i wyborem widoku z fragmentu URL (`app-views.ts`: `#moj-profil`, `#ludzie`, `#urlopy`, `#ustawienia/…`; stare `#wyglad` i `#stanowiska` działają dalej). Do aplikacji wystarcza dostęp do produktu (samoobsługa).
+- `HiraHRShell.tsx`: `AppShell`, zwijany `SidebarShell` z przełącznikiem aplikacji (`AppSwitcher` z `@monorise-team/ui`, adresy z `app-links.ts` przez `@monorise-team/config/apps`, ukryty w podglądzie — ADR-0097 i ADR-0118), paleta poleceń `⌘K` (`CommandPalette`), pomoc skrótów (`ShortcutsHelp` pod `?`) i skróty `g p` (Mój profil), `g l` (Ludzie), `g u` (Urlopy), `g o` (Ustawienia), `g w` (Wygląd).
+- „Ludzie” widać z `employees.read`, a „Urlopy” i „Ustawienia” widzi każda osoba z dostępem do produktu.
+- „Ustawienia” (`components/SettingsView.tsx`, `SettingsLayout` z `@monorise-team/ui`) mają w pięciu aplikacjach ten sam układ i kolejność: najpierw „Wygląd” (`AppearanceView.tsx`), na końcu sekcje całej firmy, tu „Stanowiska” (`PositionsView.tsx`) z `settings.manage`. Nowe ustawienie dostaje sekcję tutaj, a nie osobną pozycję w menu.
 
 ## Polecenia robocze
 

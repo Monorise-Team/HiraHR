@@ -2,11 +2,14 @@ import type { Capabilities } from "@hirahr/client";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_NO_ACCESS_MESSAGE,
+  SETTINGS_HASHES,
   normalizeAppPathname,
+  parseSettingsSection,
   parseViewFromHash,
   resolveAccessDenialMessage,
   sanitizeReturnTo,
   switchAccountHref,
+  visibleSettingsSections,
 } from "@/app/app/app-views";
 
 const NO_PERMISSIONS: Capabilities = {
@@ -31,12 +34,38 @@ describe("rozpoznawanie widoku z fragmentu adresu (hash)", () => {
     expect(parseViewFromHash("#nieznany")).toBe("profile");
   });
 
-  it("rozpoznaje widoki Ludzie, Urlopy i Wygląd niezależnie od wielkości liter", () => {
+  it("rozpoznaje widoki Ludzie, Urlopy i Ustawienia niezależnie od wielkości liter", () => {
     expect(parseViewFromHash("#ludzie")).toBe("people");
     expect(parseViewFromHash("#LUDZIE")).toBe("people");
     expect(parseViewFromHash("#urlopy")).toBe("leave");
-    expect(parseViewFromHash("#wyglad")).toBe("appearance");
-    expect(parseViewFromHash(" #WYGLAD ")).toBe("appearance");
+    expect(parseViewFromHash("#ustawienia")).toBe("settings");
+    expect(parseViewFromHash("#ustawienia/stanowiska")).toBe("settings");
+    expect(parseViewFromHash(" #WYGLAD ")).toBe("settings");
+    expect(parseViewFromHash("#stanowiska")).toBe("settings");
+    expect(parseViewFromHash("#ustawieniax")).toBe("profile");
+  });
+});
+
+describe("sekcje Ustawień", () => {
+  const manager = { manageSettings: true };
+  const employee = { manageSettings: false };
+
+  it("Stanowiska widzi tylko osoba z uprawnieniem do ustawień, a Wygląd każda", () => {
+    expect(visibleSettingsSections(manager)).toEqual(["appearance", "positions"]);
+    expect(visibleSettingsSections(employee)).toEqual(["appearance"]);
+  });
+
+  it("nowe i stare adresy otwierają właściwą sekcję", () => {
+    expect(parseSettingsSection("#ustawienia", manager)).toBe("appearance");
+    expect(parseSettingsSection(SETTINGS_HASHES.positions, manager)).toBe("positions");
+    expect(parseSettingsSection("#stanowiska", manager)).toBe("positions");
+    expect(parseSettingsSection("#wyglad", manager)).toBe("appearance");
+  });
+
+  it("nieznana albo niedostępna sekcja wraca do Wyglądu", () => {
+    expect(parseSettingsSection("#ustawienia/nieznana", manager)).toBe("appearance");
+    expect(parseSettingsSection("#ustawienia/stanowiska", employee)).toBe("appearance");
+    expect(parseSettingsSection("#stanowiska", employee)).toBe("appearance");
   });
 });
 
@@ -107,13 +136,13 @@ describe("adres przełączania konta", () => {
 });
 
 describe("trasy kartoteki", () => {
-  it("rozpoznaje kartę osoby i stanowiska, a błędny identyfikator wraca do listy ludzi", async () => {
+  it("rozpoznaje kartę osoby i ustawienia, a błędny identyfikator wraca do listy ludzi", async () => {
     const { parseRouteFromHash, personHash } = await import("@/app/app/app-views");
     const id = "01a20ff0-0000-7000-8000-00000000e001";
     expect(personHash(id)).toBe(`#osoba/${id}`);
     expect(parseRouteFromHash(`#osoba/${id}`)).toEqual({ view: "person", employeeId: id });
     expect(parseRouteFromHash("#osoba/nie-uuid")).toEqual({ view: "people", employeeId: null });
-    expect(parseRouteFromHash("#stanowiska")).toEqual({ view: "positions", employeeId: null });
+    expect(parseRouteFromHash("#ustawienia/stanowiska")).toEqual({ view: "settings", employeeId: null });
     expect(parseRouteFromHash("")).toEqual({ view: "profile", employeeId: null });
   });
 
