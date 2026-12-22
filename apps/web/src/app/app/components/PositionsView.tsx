@@ -50,13 +50,6 @@ export function PositionsView({ client }: { client: HiraHRClient }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold text-text-primary">Stanowiska</h1>
-        <p className="text-sm text-text-secondary">
-          Stanowiska wybiera się przy umowach. Nieużywane zarchiwizuj: znikną z wyboru, a stare umowy je zachowają.
-        </p>
-      </div>
-
       <form className="flex items-end gap-2" onSubmit={(event) => void add(event)}>
         <div className="flex-1">
           <TextField
