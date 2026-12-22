@@ -50,6 +50,9 @@ export const DEFAULT_DOCUMENT_MAX_BYTES = 26_214_400;
 /** Domyślny interwał przeliczania zużycia miejsca na pliki (24 h, K-22, ADR-0121). */
 export const DEFAULT_STORAGE_USAGE_INTERVAL_MS = 86_400_000;
 
+/** Co ile domyślnie sprawdzać zlecenia usunięcia danych osób (15 sekund, K-26, ADR-0120). */
+export const DEFAULT_PERSON_REMOVALS_INTERVAL_MS = 15_000;
+
 let documentMaxBytesClampWarned = false;
 
 /** Resetuje jednorazowe ostrzeżenie o obcięciu `HIRAHR_DOCUMENT_MAX_BYTES` (do testów). */
@@ -161,5 +164,9 @@ export const config = {
   /** Interwał przeliczania zużycia miejsca na pliki w ms (domyślnie 86400000 = 24 h; 0 wyłącza). */
   get storageUsageIntervalMs() {
     return parseIntervalMs(process.env.HIRAHR_STORAGE_USAGE_INTERVAL_MS, DEFAULT_STORAGE_USAGE_INTERVAL_MS);
+  },
+  /** Co ile sprawdzać zlecenia usunięcia danych osób w ms (K-26, ADR-0120); 0 wyłącza. */
+  get personRemovalsIntervalMs() {
+    return parseIntervalMs(process.env.HIRAHR_PERSON_REMOVALS_INTERVAL_MS, DEFAULT_PERSON_REMOVALS_INTERVAL_MS);
   },
 };

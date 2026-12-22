@@ -1667,6 +1667,19 @@
             }
           },
           {
+            "name": "removed",
+            "in": "query",
+            "required": false,
+            "description": "`true`: tylko osoby, których dane usunięto, a akta zostają do odczytu (ADR-0120).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -1858,7 +1871,7 @@
         ],
         "operationId": "getPerson",
         "summary": "Karta osoby",
-        "description": "Dane z Core, kartoteka, umowy (bez wynagrodzeń) i informacja, które dane wrażliwe są wpisane. Sama osoba widzi zawsze swoją kartę; inni potrzebują `hirahr.employees.read` obejmującego osobę, w przeciwnym razie `404`.",
+        "description": "Dane z Core, kartoteka, umowy (bez wynagrodzeń) i informacja, które dane wrażliwe są wpisane. Sama osoba widzi zawsze swoją kartę; inni potrzebują `hirahr.employees.read` obejmującego osobę, w przeciwnym razie `404`. Pole `removal` ma osoba, której dane usunięto w Core: jej akta można tylko przeglądać do `retainedUntil`.",
         "security": [
           {
             "bearerAuth": []
@@ -6227,6 +6240,29 @@
           },
           "access": {
             "$ref": "#/components/schemas/PersonAccess"
+          },
+          "removal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "removedAt": {
+                    "type": "string"
+                  },
+                  "retainedUntil": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  }
+                },
+                "required": [
+                  "removedAt",
+                  "retainedUntil"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6239,7 +6275,8 @@
           "profile",
           "contracts",
           "sensitive",
-          "access"
+          "access",
+          "removal"
         ]
       },
       "PersonCardResponse": {
@@ -6310,6 +6347,29 @@
                   "type": "null"
                 }
               ]
+            },
+            "removal": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "removedAt": {
+                      "type": "string"
+                    },
+                    "retainedUntil": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "removedAt",
+                    "retainedUntil"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -6320,7 +6380,8 @@
             "status",
             "unitIds",
             "currentContractType",
-            "currentPosition"
+            "currentPosition",
+            "removal"
           ]
         }
       },

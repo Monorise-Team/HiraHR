@@ -5,6 +5,7 @@ import {
   type TimotimeTimesheetDay,
   type TimotimeTimesheetTotals,
 } from "@monorise-team/events";
+import { getPersonRemovalStatus, lockPersonForWrite, type RawQueryLike } from "./person-removals";
 
 /**
  * Odbiór zatwierdzonych miesięcy czasu pracy z TimoTime (K-11, ADR-0122).
@@ -18,6 +19,7 @@ const TIMESHEET_RESOURCE_TYPE = "timesheet";
 /** Podzbiór klienta transakcji potrzebny do zapisu miesiąca. */
 export interface TimesheetEventTx {
   $executeRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<number>;
+  $queryRaw?: RawQueryLike["$queryRaw"];
 }
 
 type ApprovedData = {
@@ -44,6 +46,11 @@ async function openTimesheetScope(
     event.resourceId !== timotimeTimesheetResourceId(employeeId, month)
   ) {
     console.warn(`[hirahr.timesheets] Pominięto ${event.type} z niezgodnym zasobem.`);
+    return null;
+  }
+  // Osoba całkowicie usunięta nie może dostać spóźnionego miesiąca czasu pracy (K-26, ADR-0120).
+  await lockPersonForWrite(tx, event.organizationId, employeeId);
+  if ((await getPersonRemovalStatus(tx, event.organizationId, employeeId)) === "PURGED") {
     return null;
   }
   await tx.$executeRaw`SELECT set_config('app.organization_id', ${event.organizationId}, true),

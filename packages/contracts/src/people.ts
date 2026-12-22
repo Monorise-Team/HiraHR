@@ -192,6 +192,13 @@ export const Unit = z.object({
 });
 export type Unit = z.infer<typeof Unit>;
 
+/** Dane osoby usunięto w Core (K-26, ADR-0120): akta można tylko przeglądać, do dnia `retainedUntil` włącznie. */
+export const PersonRemovalInfo = z.object({
+  removedAt: z.string(),
+  retainedUntil: IsoDate,
+});
+export type PersonRemovalInfo = z.infer<typeof PersonRemovalInfo>;
+
 export const PersonListItem = z.object({
   employeeId: Uuid,
   firstName: z.string(),
@@ -201,6 +208,7 @@ export const PersonListItem = z.object({
   unitIds: z.array(Uuid),
   currentContractType: ContractType.nullable(),
   currentPosition: PositionSummary.nullable(),
+  removal: PersonRemovalInfo.nullable(),
 });
 export type PersonListItem = z.infer<typeof PersonListItem>;
 
@@ -257,6 +265,7 @@ export const PersonCard = z.object({
   contracts: z.array(EmploymentContract),
   sensitive: SensitivePresence,
   access: PersonAccess,
+  removal: PersonRemovalInfo.nullable(),
 });
 export type PersonCard = z.infer<typeof PersonCard>;
 
@@ -288,6 +297,11 @@ export type SensitiveAccessLogEntry = z.infer<typeof SensitiveAccessLogEntry>;
 export const PeopleListQuery = z.object({
   search: trimmed(120).optional(),
   unitId: Uuid.optional(),
+  /** `true`: tylko osoby, których dane usunięto, a akta jeszcze zostają. */
+  removed: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => value === "true"),
   limit: PageLimit,
   cursor: PageCursor.optional(),
 });

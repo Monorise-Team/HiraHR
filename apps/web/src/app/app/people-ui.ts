@@ -1,4 +1,4 @@
-import type { Address, ContractType, Salary, SensitiveField } from "@hirahr/client";
+import type { Address, ContractType, PersonRemovalInfo, Salary, SensitiveField } from "@hirahr/client";
 
 /** Polskie nazwy rodzajów umów (Kodeks pracy i umowy cywilnoprawne). */
 export const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
@@ -33,6 +33,7 @@ export const SENSITIVE_FIELD_LABELS: Record<SensitiveField, string> = {
 export const PERSON_STATUS_LABELS: Record<string, string> = {
   ACTIVE: "Zatrudniony",
   FORMER: "Były pracownik",
+  ANONYMIZED: "Dane usunięte",
 };
 
 /** Data `RRRR-MM-DD` po polsku, np. „1 stycznia 2026”. */
@@ -43,6 +44,14 @@ export function formatDate(value: string | null): string {
   return new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
     date,
   );
+}
+
+/** Informacja nad aktami osoby, której dane usunięto w Core (K-26, ADR-0120). */
+export function formatRemoval(removal: PersonRemovalInfo): string {
+  const removedOn = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeZone: "Europe/Warsaw" }).format(
+    new Date(removal.removedAt),
+  );
+  return `Dane tej osoby usunięto ${removedOn}. Akta zostają do ${formatDate(removal.retainedUntil)}, bo wymaga tego prawo. Do tego czasu można je tylko przeglądać.`;
 }
 
 /** Data i godzina wpisu w dzienniku. */

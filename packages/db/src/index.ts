@@ -76,6 +76,24 @@ export async function withOrganizationSystem<T>(
 }
 
 /**
+ * Ustawia bieżącą transakcję na usuwanie danych jednej osoby (K-26, ADR-0120). RLS pozwala wtedy wyczyścić wyznaczone
+ * pola i usunąć dane bez obowiązku przechowywania, a gdy zlecenie w `person_removals` nie ma terminu przechowywania,
+ * także usunąć zatrzymane akta i dzienniki. Bez zlecenia ustawienie nic nie daje.
+ */
+export async function applyPersonRemovalScope(
+  tx: Pick<Tx, "$executeRaw">,
+  organizationId: string,
+  employeeId: string,
+): Promise<void> {
+  const orgId = assertUuid(organizationId, "organizationId");
+  const empId = assertUuid(employeeId, "employeeId");
+  await tx.$executeRaw`SELECT set_config('app.organization_id', ${orgId}, true),
+                              set_config('app.account_id', '', true),
+                              set_config('app.outbox_worker', '', true),
+                              set_config('app.removed_employee_id', ${empId}, true)`;
+}
+
+/**
  * Działanie procesu wysyłającego outbox (`outbox_events`). Ustawia zmienną transakcji
  * `app.outbox_worker = 'true'` przy wyczyszczonym kontekście firmy i konta, dzięki czemu
  * polityki RLS pozwalają wyłącznie odczytać oczekujące zdarzenia i zapisać wynik wysyłki

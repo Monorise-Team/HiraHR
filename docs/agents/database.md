@@ -72,6 +72,10 @@ Migracja zakłada tabelę `public.employment_announcements`, która przechowuje 
 
 `public.document_organizations` ma tylko identyfikatory firm, które dodały dokument, bez danych firmowych i bez RLS. Wpis powstaje w transakcji dodania dokumentu. Przeliczenie zużycia miejsca raz na dobę bierze z niej firmy, a sumę plików każdej z nich liczy przez `withOrganizationSystem`, czyli pod jej RLS (ADR-0121).
 
+## Tabele integracji K-26: usuwanie danych osoby (`20261223100000_person_removals`)
+
+Migracja zakłada dwie tabele bez RLS (same identyfikatory i daty): `public.person_removals` (zlecenia z Core z unikalną parą `(organization_id, employee_id)`, bez `DELETE`) oraz `public.person_removal_files` (kolejka kluczy S3 do usunięcia, klucz obcy `request_id` do `person_removals`). Rola `hira_hr_app` dostaje `DELETE` na `employee_profiles`, `leave_entitlements`, `leave_requests`, `employee_timesheets`, `sensitive_access_log` i `document_access_log`, ograniczony restrykcyjnymi politykami do funkcji `is_person_purge` (wymaga zlecenia bez `retained_until` i pustego `app.account_id`). Wyzwalacze `<table>_person_removal_guard` na `employee_profiles`, `employment_contracts`, `leave_entitlements`, `leave_requests` i `employee_documents` blokują zmiany i dopisywanie po zleceniu, a w transakcji usuwania pozwalają wyłącznie wyczyścić wyznaczone kolumny do `NULL`. Szczegóły: [person-removals.md](person-removals.md).
+
 ## Funkcje pomocnicze RLS i `withUser`
 
 Migracja początkowa definiuje dwie stabilne funkcje SQL odczytujące zmienne lokalne transakcji:

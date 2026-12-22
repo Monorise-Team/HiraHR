@@ -224,8 +224,10 @@ export interface TimesheetOptions {
 
 function toPerson(directory: OrganizationDirectory, employeeId: string): TimesheetPerson {
   const person = directory.people.get(employeeId);
-  const { firstName, lastName } = person && isVisibleStatus(person.status) ? person : UNKNOWN_PERSON;
-  return { employeeId, firstName, lastName };
+  if (!person) return { employeeId, ...UNKNOWN_PERSON };
+  // „Usunięta osoba #1” z Core w całości jako nazwisko, bo zestawienie pokazuje najpierw nazwisko, potem imię
+  if (!isVisibleStatus(person.status)) return { employeeId, firstName: "", lastName: person.fullName };
+  return { employeeId, firstName: person.firstName, lastName: person.lastName };
 }
 
 function comparePersons(a: { person: TimesheetPerson }, b: { person: TimesheetPerson }): number {

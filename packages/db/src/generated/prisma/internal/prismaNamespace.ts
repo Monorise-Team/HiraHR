@@ -412,6 +412,8 @@ export const ModelName = {
   EmploymentAnnouncement: 'EmploymentAnnouncement',
   EmployeeTimesheet: 'EmployeeTimesheet',
   DocumentOrganization: 'DocumentOrganization',
+  PersonRemoval: 'PersonRemoval',
+  PersonRemovalFile: 'PersonRemovalFile',
   OutboxEvent: 'OutboxEvent'
 } as const
 
@@ -428,7 +430,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "position" | "employeeProfile" | "employmentContract" | "sensitiveAccessLog" | "leaveEntitlement" | "leaveRequest" | "employeeDocument" | "documentAccessLog" | "coreEmployeeSync" | "employmentAnnouncement" | "employeeTimesheet" | "documentOrganization" | "outboxEvent"
+    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "position" | "employeeProfile" | "employmentContract" | "sensitiveAccessLog" | "leaveEntitlement" | "leaveRequest" | "employeeDocument" | "documentAccessLog" | "coreEmployeeSync" | "employmentAnnouncement" | "employeeTimesheet" | "documentOrganization" | "personRemoval" | "personRemovalFile" | "outboxEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1542,6 +1544,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    PersonRemoval: {
+      payload: Prisma.$PersonRemovalPayload<ExtArgs>
+      fields: Prisma.PersonRemovalFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PersonRemovalFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PersonRemovalFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalPayload>
+        }
+        findFirst: {
+          args: Prisma.PersonRemovalFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PersonRemovalFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalPayload>
+        }
+        findMany: {
+          args: Prisma.PersonRemovalFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalPayload>[]
+        }
+        create: {
+          args: Prisma.PersonRemovalCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalPayload>
+        }
+        createMany: {
+          args: Prisma.PersonRemovalCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PersonRemovalCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalPayload>[]
+        }
+        delete: {
+          args: Prisma.PersonRemovalDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalPayload>
+        }
+        update: {
+          args: Prisma.PersonRemovalUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalPayload>
+        }
+        deleteMany: {
+          args: Prisma.PersonRemovalDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PersonRemovalUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PersonRemovalUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalPayload>[]
+        }
+        upsert: {
+          args: Prisma.PersonRemovalUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalPayload>
+        }
+        aggregate: {
+          args: Prisma.PersonRemovalAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePersonRemoval>
+        }
+        groupBy: {
+          args: Prisma.PersonRemovalGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PersonRemovalGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PersonRemovalCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PersonRemovalCountAggregateOutputType> | number
+        }
+      }
+    }
+    PersonRemovalFile: {
+      payload: Prisma.$PersonRemovalFilePayload<ExtArgs>
+      fields: Prisma.PersonRemovalFileFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PersonRemovalFileFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalFilePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PersonRemovalFileFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalFilePayload>
+        }
+        findFirst: {
+          args: Prisma.PersonRemovalFileFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalFilePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PersonRemovalFileFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalFilePayload>
+        }
+        findMany: {
+          args: Prisma.PersonRemovalFileFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalFilePayload>[]
+        }
+        create: {
+          args: Prisma.PersonRemovalFileCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalFilePayload>
+        }
+        createMany: {
+          args: Prisma.PersonRemovalFileCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PersonRemovalFileCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalFilePayload>[]
+        }
+        delete: {
+          args: Prisma.PersonRemovalFileDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalFilePayload>
+        }
+        update: {
+          args: Prisma.PersonRemovalFileUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalFilePayload>
+        }
+        deleteMany: {
+          args: Prisma.PersonRemovalFileDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PersonRemovalFileUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PersonRemovalFileUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalFilePayload>[]
+        }
+        upsert: {
+          args: Prisma.PersonRemovalFileUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PersonRemovalFilePayload>
+        }
+        aggregate: {
+          args: Prisma.PersonRemovalFileAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePersonRemovalFile>
+        }
+        groupBy: {
+          args: Prisma.PersonRemovalFileGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PersonRemovalFileGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PersonRemovalFileCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PersonRemovalFileCountAggregateOutputType> | number
+        }
+      }
+    }
     OutboxEvent: {
       payload: Prisma.$OutboxEventPayload<ExtArgs>
       fields: Prisma.OutboxEventFieldRefs
@@ -1878,6 +2028,28 @@ export const DocumentOrganizationScalarFieldEnum = {
 } as const
 
 export type DocumentOrganizationScalarFieldEnum = (typeof DocumentOrganizationScalarFieldEnum)[keyof typeof DocumentOrganizationScalarFieldEnum]
+
+
+export const PersonRemovalScalarFieldEnum = {
+  requestId: 'requestId',
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  retainedUntil: 'retainedUntil',
+  confirmedAt: 'confirmedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type PersonRemovalScalarFieldEnum = (typeof PersonRemovalScalarFieldEnum)[keyof typeof PersonRemovalScalarFieldEnum]
+
+
+export const PersonRemovalFileScalarFieldEnum = {
+  storageKey: 'storageKey',
+  requestId: 'requestId',
+  organizationId: 'organizationId',
+  createdAt: 'createdAt'
+} as const
+
+export type PersonRemovalFileScalarFieldEnum = (typeof PersonRemovalFileScalarFieldEnum)[keyof typeof PersonRemovalFileScalarFieldEnum]
 
 
 export const OutboxEventScalarFieldEnum = {
@@ -2294,6 +2466,8 @@ export type GlobalOmitConfig = {
   employmentAnnouncement?: Prisma.EmploymentAnnouncementOmit
   employeeTimesheet?: Prisma.EmployeeTimesheetOmit
   documentOrganization?: Prisma.DocumentOrganizationOmit
+  personRemoval?: Prisma.PersonRemovalOmit
+  personRemovalFile?: Prisma.PersonRemovalFileOmit
   outboxEvent?: Prisma.OutboxEventOmit
 }
 

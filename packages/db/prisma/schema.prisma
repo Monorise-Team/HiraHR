@@ -380,6 +380,37 @@ model DocumentOrganization {
   @@schema("public")
 }
 
+/// Zlecenie usunięcia danych osoby z Core (K-26, ADR-0120): tylko identyfikatory i daty, bez RLS.
+model PersonRemoval {
+  /// Numer zlecenia w Core, który HiraHR potwierdza.
+  requestId      String              @id @map("request_id") @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  employeeId     String              @map("employee_id") @db.Uuid
+  /// Ostatni dzień przechowywania akt i ewidencji; puste, gdy nic już nie zostało.
+  retainedUntil  DateTime?           @map("retained_until") @db.Date
+  /// Kiedy Core przyjął obecny wynik; puste, gdy jeszcze go nie zna.
+  confirmedAt    DateTime?           @map("confirmed_at") @db.Timestamptz(3)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  files          PersonRemovalFile[]
+
+  @@unique([organizationId, employeeId])
+  @@map("person_removals")
+  @@schema("public")
+}
+
+/// Kolejka plików do usunięcia z magazynu S3 po usunięciu wiersza dokumentu (K-26, ADR-0120): tylko identyfikatory, bez RLS.
+model PersonRemovalFile {
+  storageKey     String        @id @map("storage_key")
+  requestId      String        @map("request_id") @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  removal        PersonRemoval @relation(fields: [requestId], references: [requestId], onDelete: Restrict)
+
+  @@index([requestId])
+  @@map("person_removal_files")
+  @@schema("public")
+}
+
 /// Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
 /// Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.
 model OutboxEvent {
