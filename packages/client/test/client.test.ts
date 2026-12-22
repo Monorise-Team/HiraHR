@@ -123,6 +123,34 @@ describe("klient API HiraHR", () => {
     expect(seen.init?.redirect).toBe("manual");
   });
 
+  it("pobiera CSV czasu pracy z nazwą z serwera, a odmowę zamienia na ApiError", async () => {
+    const seen: string[] = [];
+    const client = createClient({
+      fetch: (async (url: string) => {
+        seen.push(url);
+        return new Response("Imię;Nazwisko", {
+          headers: { "Content-Disposition": 'attachment; filename="ewidencja-czasu-pracy-2026-10-dni.csv"' },
+        });
+      }) as unknown as typeof fetch,
+    });
+    const file = await client.timesheets.downloadCsv("2026-10", "DAYS");
+    expect(seen).toEqual(["/api/v1/timesheets/2026-10/csv?rows=DAYS"]);
+    expect(file.fileName).toBe("ewidencja-czasu-pracy-2026-10-dni.csv");
+    expect(await file.blob.text()).toBe("Imię;Nazwisko");
+
+    const refused = createClient({
+      fetch: fakeFetch(503, {
+        data: null,
+        meta: {},
+        error: { code: "INTERNAL_ERROR", message: "Spróbuj ponownie za chwilę", details: [] },
+      }),
+    });
+    await expect(refused.timesheets.downloadCsv("2026-10")).rejects.toMatchObject({
+      status: 503,
+      message: "Spróbuj ponownie za chwilę",
+    });
+  });
+
   it("zamienia błąd API oraz błąd sieci na ApiError z kodem", async () => {
     const productDeniedClient = createClient({
       fetch: fakeFetch(403, {

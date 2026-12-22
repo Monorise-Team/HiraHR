@@ -1,6 +1,7 @@
 import type { Capabilities } from "@hirahr/client";
+import { TimesheetMonthKey } from "@hirahr/contracts";
 
-export type AppView = "profile" | "people" | "person" | "leave" | "settings";
+export type AppView = "profile" | "people" | "person" | "leave" | "timesheets" | "settings";
 
 /** Sekcje „Ustawień”: „Wygląd” ma każda osoba, „Stanowiska” tylko z uprawnieniem do ustawień firmy. */
 export type SettingsSection = "appearance" | "positions";
@@ -10,6 +11,7 @@ export const VIEW_HASHES: Record<AppView, string> = {
   people: "#ludzie",
   person: "#osoba",
   leave: "#urlopy",
+  timesheets: "#czas-pracy",
   settings: "#ustawienia",
 };
 
@@ -28,6 +30,8 @@ export interface AppRoute {
   readonly view: AppView;
   /** Pracownik Core dla widoku karty osoby (`#osoba/<id>`). */
   readonly employeeId: string | null;
+  /** Miesiąc zestawienia czasu pracy (`#czas-pracy/2026-10`); `null` to ostatni zakończony miesiąc. */
+  readonly month: string | null;
 }
 
 /** Sekcje „Ustawień”, które widzi osoba z tymi uprawnieniami, w kolejności na ekranie. */
@@ -54,18 +58,27 @@ export function personHash(employeeId: string): string {
   return `${VIEW_HASHES.person}/${employeeId}`;
 }
 
+/** Adres zestawienia czasu pracy za wybrany miesiąc. */
+export function timesheetsHash(month: string): string {
+  return `${VIEW_HASHES.timesheets}/${month}`;
+}
+
 /**
- * Rozpoznaje widok i parametr z fragmentu adresu: `#osoba/<uuid>` to karta osoby, a nieznany
- * albo pusty fragment wraca do „Mój profil”.
+ * Rozpoznaje widok i parametr z fragmentu adresu: `#osoba/<uuid>` to karta osoby, `#czas-pracy/<miesiąc>`
+ * zestawienie miesiąca, a nieznany albo pusty fragment wraca do „Mój profil”.
  */
 export function parseRouteFromHash(hash: string): AppRoute {
   const normalized = hash.trim().toLowerCase();
   const personPrefix = `${VIEW_HASHES.person}/`;
   if (normalized.startsWith(personPrefix)) {
     const employeeId = normalized.slice(personPrefix.length);
-    return UUID_PATTERN.test(employeeId) ? { view: "person", employeeId } : { view: "people", employeeId: null };
+    return UUID_PATTERN.test(employeeId)
+      ? { view: "person", employeeId, month: null }
+      : { view: "people", employeeId: null, month: null };
   }
-  return { view: parseViewFromHash(hash), employeeId: null };
+  const view = parseViewFromHash(hash);
+  const month = view === "timesheets" ? normalized.slice(`${VIEW_HASHES.timesheets}/`.length) : "";
+  return { view, employeeId: null, month: TimesheetMonthKey.safeParse(month).success ? month : null };
 }
 
 export const DEFAULT_NO_ACCESS_MESSAGE = "HiraHR nie jest włączony dla Twojego konta. Poproś Ownera firmy o dostęp.";
@@ -90,7 +103,7 @@ export function resolveAccessDenialMessage(capabilities: Capabilities): string |
 }
 
 /**
- * Zamienia fragment adresu (`#moj-profil`, `#ludzie`, `#urlopy`, `#ustawienia/…`) na aktywny widok aplikacji.
+ * Zamienia fragment adresu (`#moj-profil`, `#ludzie`, `#urlopy`, `#czas-pracy/…`, `#ustawienia/…`) na aktywny widok aplikacji.
  * Nieznany albo pusty fragment wraca do widoku „Mój profil”.
  */
 export function parseViewFromHash(hash: string): AppView {
@@ -99,6 +112,7 @@ export function parseViewFromHash(hash: string): AppView {
   if (normalized in LEGACY_SETTINGS_HASHES) return "settings";
   if (normalized === VIEW_HASHES.people) return "people";
   if (normalized === VIEW_HASHES.leave) return "leave";
+  if (normalized === VIEW_HASHES.timesheets || normalized.startsWith(`${VIEW_HASHES.timesheets}/`)) return "timesheets";
   return "profile";
 }
 

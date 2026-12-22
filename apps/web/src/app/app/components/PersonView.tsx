@@ -11,6 +11,7 @@ import { ContractsSection } from "./ContractsSection";
 import { DocumentsSection } from "./DocumentsSection";
 import { LeaveSection } from "./LeaveSection";
 import { SensitiveSection } from "./SensitiveSection";
+import { TimesheetsSection } from "./TimesheetsSection";
 
 /** Karta osoby: dane z Core i kartoteka HiraHR. Ten sam widok służy jako „Mój profil”. */
 export function PersonView({
@@ -89,6 +90,7 @@ export function PersonView({
       <ProfileSection client={client} card={card} onChange={setCard} />
       <ContractsSection client={client} card={card} onChanged={load} />
       <LeaveSection client={client} card={card} isOwnProfile={isOwnProfile} />
+      <TimesheetsSection client={client} employeeId={card.employeeId} isOwnProfile={isOwnProfile} />
       <DocumentsSection client={client} card={card} isOwnProfile={isOwnProfile} />
       {card.access.canReadSensitive ? <SensitiveSection client={client} card={card} onChange={setCard} /> : null}
     </div>

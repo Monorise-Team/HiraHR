@@ -88,9 +88,10 @@ export function documentContentUrl(documentId: string, baseUrl = ""): string {
   return `${baseUrl}${API_PREFIX}/documents/${segment(documentId)}/content`;
 }
 
-/** Adres pobrania zestawienia czasu pracy firmy do CSV (przeglądarka pobiera plik z ciasteczkiem sesji). */
-export function timesheetCsvUrl(month: string, rows: TimesheetExportQuery["rows"], baseUrl = ""): string {
-  return `${baseUrl}${API_PREFIX}/timesheets/${segment(month)}/csv?rows=${rows}`;
+/** Plik pobrany z API: treść i nazwa z nagłówka `Content-Disposition`. */
+export interface DownloadedFile {
+  readonly fileName: string;
+  readonly blob: Blob;
 }
 
 function queryString(query: Record<string, unknown>): string {
@@ -103,15 +104,14 @@ function queryString(query: Record<string, unknown>): string {
 }
 
 export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch }: ClientOptions = {}) {
-  async function send<T>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
-    const headers: Record<string, string> = { Accept: "application/json" };
+  async function open(method: string, path: string, body?: unknown, accept = "application/json"): Promise<Response> {
+    const headers: Record<string, string> = { Accept: accept };
     const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
     if (body !== undefined && !isFormData) headers["Content-Type"] = "application/json";
     const token = getToken ? await getToken() : null;
     if (token) headers.Authorization = `Bearer ${token}`;
-    let response: Response;
     try {
-      response = await fetchImpl(`${baseUrl}${API_PREFIX}${path}`, {
+      return await fetchImpl(`${baseUrl}${API_PREFIX}${path}`, {
         method,
         headers,
         body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
@@ -120,6 +120,10 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
     } catch {
       throw new ApiError(0, { code: "INTERNAL_ERROR", message: "Brak połączenia z serwerem HiraHR", details: [] });
     }
+  }
+
+  async function send<T>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
+    const response = await open(method, path, body);
     const payload = (await response.json().catch(() => null)) as ApiResponse<T> | null;
     if (response.status === 204) {
       return { data: null, meta: {}, error: null };
@@ -141,6 +145,20 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
     const payload = await send<T[]>("GET", path);
     const nextCursor = typeof payload.meta.nextCursor === "string" ? payload.meta.nextCursor : null;
     return { items: payload.data ?? [], nextCursor };
+  }
+
+  /** Plik zamiast koperty JSON; odmowa przychodzi zwykłą kopertą błędu, więc interfejs pokaże jej powód. */
+  async function download(path: string, accept: string, fallbackName: string): Promise<DownloadedFile> {
+    const response = await open("GET", path, undefined, accept);
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => null)) as ApiResponse<null> | null;
+      throw new ApiError(
+        response.status,
+        payload?.error ?? { code: "INTERNAL_ERROR", message: `Błąd serwera (${response.status})`, details: [] },
+      );
+    }
+    const fileName = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
+    return { fileName: fileName ?? fallbackName, blob: await response.blob() };
   }
 
   return {
@@ -168,7 +186,9 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
         request<EmployeeTimesheetDetails>("GET", `/people/${segment(employeeId)}/timesheets/${segment(month)}`),
       /** Zestawienie miesiąca firmy dla płac (`hirahr.timesheets.export`). */
       company: (month: string) => request<CompanyTimesheetMonth>("GET", `/timesheets/${segment(month)}`),
-      csvUrl: (month: string, rows: TimesheetExportQuery["rows"] = "SUMMARY") => timesheetCsvUrl(month, rows, baseUrl),
+      /** CSV dla płac; każde pobranie trafia do dziennika firmy. */
+      downloadCsv: (month: string, rows: TimesheetExportQuery["rows"] = "SUMMARY") =>
+        download(`/timesheets/${segment(month)}/csv?rows=${rows}`, "text/csv, application/json", `${month}.csv`),
     },
     contracts: {
       update: (contractId: string, input: UpdateContractInput) =>

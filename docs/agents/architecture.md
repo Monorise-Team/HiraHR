@@ -96,9 +96,9 @@ HiraHR ogłasza początek i koniec zatrudnienia pracownika innym produktom (np. 
 ## Powłoka aplikacji (`apps/web/src/app/app/`)
 
 - Korzysta wyłącznie z `@monorise-team/ui` i tokenów `@monorise-team/tokens` (ADR-0091).
-- `HiraHRApp.tsx`: zarządza stanem sesji (`LoadingView`, `SignedOutView` z bezpiecznym powrotem `sanitizeReturnTo`, `LoadErrorView`, `NoAccessView`) i wyborem widoku z fragmentu URL (`app-views.ts`: `#moj-profil`, `#ludzie`, `#urlopy`, `#ustawienia/…`; stare `#wyglad` i `#stanowiska` działają dalej). Do aplikacji wystarcza dostęp do produktu (samoobsługa).
-- `HiraHRShell.tsx`: `AppShell`, zwijany `SidebarShell` z przełącznikiem aplikacji (`AppSwitcher` z `@monorise-team/ui`, adresy z `app-links.ts` przez `@monorise-team/config/apps`, ukryty w podglądzie — ADR-0097 i ADR-0118), paleta poleceń `⌘K` (`CommandPalette`), pomoc skrótów (`ShortcutsHelp` pod `?`) i skróty `g p` (Mój profil), `g l` (Ludzie), `g u` (Urlopy), `g o` (Ustawienia), `g w` (Wygląd).
-- „Ludzie” widać z `employees.read`, a „Urlopy” i „Ustawienia” widzi każda osoba z dostępem do produktu.
+- `HiraHRApp.tsx`: zarządza stanem sesji (`LoadingView`, `SignedOutView` z bezpiecznym powrotem `sanitizeReturnTo`, `LoadErrorView`, `NoAccessView`) i wyborem widoku z fragmentu URL (`app-views.ts`: `#moj-profil`, `#ludzie`, `#urlopy`, `#czas-pracy/<miesiąc>`, `#ustawienia/…`; stare `#wyglad` i `#stanowiska` działają dalej). Do aplikacji wystarcza dostęp do produktu (samoobsługa).
+- `HiraHRShell.tsx`: `AppShell`, zwijany `SidebarShell` z przełącznikiem aplikacji (`AppSwitcher` z `@monorise-team/ui`, adresy z `app-links.ts` przez `@monorise-team/config/apps`, ukryty w podglądzie — ADR-0097 i ADR-0118), paleta poleceń `⌘K` (`CommandPalette`), pomoc skrótów (`ShortcutsHelp` pod `?`) i skróty `g p` (Mój profil), `g l` (Ludzie), `g u` (Urlopy), `g c` (Czas pracy), `g o` (Ustawienia), `g w` (Wygląd).
+- „Ludzie” widać z `employees.read`, „Czas pracy” z `timesheets.export`, a „Urlopy” i „Ustawienia” widzi każda osoba z dostępem do produktu.
 - „Ustawienia” (`components/SettingsView.tsx`, `SettingsLayout` z `@monorise-team/ui`) mają w pięciu aplikacjach ten sam układ i kolejność: najpierw „Wygląd” (`AppearanceView.tsx`), na końcu sekcje całej firmy, tu „Stanowiska” (`PositionsView.tsx`) z `settings.manage`. Nowe ustawienie dostaje sekcję tutaj, a nie osobną pozycję w menu.
 
 ## Polecenia robocze

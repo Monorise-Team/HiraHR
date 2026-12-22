@@ -26,6 +26,12 @@ Przykład: Jan zatwierdza w TimoTime październik Anny. Kadry widzą go w HiraHR
 - **CSV** ma format dla polskiego Excela (`csv.ts`: UTF-8 z BOM, średnik, minuty, ochrona przed formułą). `SUMMARY` zawiera też czekających, bez liczb, a `DAYS` to dni zatwierdzonych osób z rodzajem nieobecności.
 - **Dziennik firmy:** pobranie zapisuje w Core `hirahr.timesheets.exported` (miesiąc, rodzaj pliku, liczba osób). Wpis powstaje przed wydaniem pliku, a bez niego odpowiedź to `503` (`audit-log.ts`).
 
+## Ekrany
+
+- **Karta osoby i „Mój profil”** (`components/TimesheetsSection.tsx`): miesiące z sumami, a po rozwinięciu dni. Sekcja znika, gdy nie ma żadnego miesiąca albo wglądu. Miesiąc otwarty ponownie nie pokazuje starych sum w skrócie, dopiero po rozwinięciu z dopiskiem, że już nie obowiązują.
+- **„Czas pracy”** (`components/TimesheetsView.tsx`, `#czas-pracy/<RRRR-MM>`, skrót `g c`): tylko z możliwością `exportTimesheets`. Bez miesiąca w adresie otwiera ostatni zakończony (`lastEndedMonth` w `timesheet-ui.ts`).
+- **CSV** pobiera `client.timesheets.downloadCsv`, a nie zwykły link, żeby odmowa (`503` bez wpisu w dzienniku) pokazała powód zamiast zepsutego pliku.
+
 ## Trasy
 
 | Metoda i ścieżka                                       | Kto                              | Opis                                          |
@@ -35,4 +41,4 @@ Przykład: Jan zatwierdza w TimoTime październik Anny. Kadry widzą go w HiraHR
 | `GET /api/v1/timesheets/{month}`                       | `timesheets.export` (cała firma) | osoby zatwierdzone i czekające                |
 | `GET /api/v1/timesheets/{month}/csv?rows=SUMMARY/DAYS` | `timesheets.export` (cała firma) | plik CSV i wpis w dzienniku firmy             |
 
-Testy: `apps/web/test/timesheets-api.test.ts` i `packages/db/test/rls.test.ts` (potrzebują lokalnego PostgreSQL).
+Testy: `apps/web/test/timesheets-api.test.ts`, `apps/web/test/timesheet-ui.test.ts` i `packages/db/test/rls.test.ts` (potrzebują lokalnego PostgreSQL).

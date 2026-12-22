@@ -27,6 +27,7 @@ import {
   ArrowLeftRight,
   Briefcase,
   CalendarDays,
+  Clock,
   Keyboard,
   LogOut,
   Palette,
@@ -88,10 +89,11 @@ export function HiraHRShell({
       { shortcut: "g p", handler: () => onNavigate("profile") },
       { shortcut: "g l", handler: () => onNavigate("people") },
       { shortcut: "g u", handler: () => onNavigate("leave") },
+      ...(capabilities.exportTimesheets ? [{ shortcut: "g c", handler: () => onNavigate("timesheets") }] : []),
       { shortcut: "g o", handler: () => onNavigate("settings") },
       { shortcut: "g w", handler: () => onOpenSettings("appearance") },
     ],
-    [onNavigate, onOpenSettings],
+    [capabilities.exportTimesheets, onNavigate, onOpenSettings],
   );
 
   useHotkeys(hotkeys, { ignoreWhenModalOpen: true });
@@ -122,6 +124,18 @@ export function HiraHRShell({
         keywords: ["urlopy", "nieobecnosci", "wnioski", "kalendarz", "leave"],
         onSelect: () => onNavigate("leave"),
       },
+      ...(capabilities.exportTimesheets
+        ? [
+            {
+              id: "go-timesheets",
+              label: "Czas pracy",
+              icon: <Clock size={16} aria-hidden />,
+              shortcut: "g c",
+              keywords: ["czas pracy", "godziny", "ewidencja", "place", "timotime", "csv", "timesheets"],
+              onSelect: () => onNavigate("timesheets"),
+            },
+          ]
+        : []),
       {
         id: "go-settings",
         label: "Ustawienia",
@@ -190,7 +204,16 @@ export function HiraHRShell({
       { id: "go", label: "Przejdź do", items: goItems },
       { id: "actions", label: "Działania", items: actionItems },
     ];
-  }, [busy, capabilities.manageSettings, handleSwitchAccount, onNavigate, onOpenSettings, onRefresh, onSignOut]);
+  }, [
+    busy,
+    capabilities.exportTimesheets,
+    capabilities.manageSettings,
+    handleSwitchAccount,
+    onNavigate,
+    onOpenSettings,
+    onRefresh,
+    onSignOut,
+  ]);
 
   const shortcutCategories = useMemo<ShortcutHelpCategory[]>(
     () => [
@@ -207,12 +230,13 @@ export function HiraHRShell({
           { label: "Mój profil", shortcut: "g p" },
           { label: "Ludzie", shortcut: "g l" },
           { label: "Urlopy", shortcut: "g u" },
+          ...(capabilities.exportTimesheets ? [{ label: "Czas pracy", shortcut: "g c" }] : []),
           { label: "Ustawienia", shortcut: "g o" },
           { label: "Wygląd", shortcut: "g w" },
         ],
       },
     ],
-    [],
+    [capabilities.exportTimesheets],
   );
 
   return (
@@ -243,6 +267,14 @@ export function HiraHRShell({
             label="Urlopy"
             active={view === "leave"}
           />
+          {capabilities.exportTimesheets ? (
+            <SidebarLink
+              href={VIEW_HASHES.timesheets}
+              icon={<Clock aria-hidden />}
+              label="Czas pracy"
+              active={view === "timesheets"}
+            />
+          ) : null}
         </SidebarNav>
       </SidebarShell>
 

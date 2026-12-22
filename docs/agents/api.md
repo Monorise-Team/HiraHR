@@ -85,7 +85,7 @@ Miesiące osoby, zestawienie firmy i CSV opisuje [timesheets.md](timesheets.md).
 - `packages/contracts/src/leave.ts`: rodzaje i stany nieobecności, saldo, wniosek, kalendarz, zapytania i reguły (koniec po początku, urlop z puli w jednym roku, najwyżej rok w jednym wpisie, kalendarz do 62 dni).
 - `packages/contracts/src/documents.ts`: części akt `A`–`E` i `OTHER`, `DEFAULT_VISIBLE_TO_EMPLOYEE`, dozwolone typy MIME, `EmployeeDocument`, `DocumentsSummary`, `DocumentStorageUsage`, `UploadDocumentFields`, `UpdateDocumentInput` i `DocumentsQuery`.
 - `packages/contracts/src/timesheets.ts`: `TimesheetMonthKey`, miesiąc osoby z dniami, zestawienie firmy i zapytanie CSV.
-- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session.*`, `people.*` (lista, karta, zmiana, dane wrażliwe, dziennik, nowa umowa), `contracts.*`, `positions.*`, `units.list()`, `timesheets.*` (miesiące osoby, zestawienie firmy, adres CSV), `leave.*` (wnioski, decyzja, wycofanie, kalendarz, dni pracy, saldo, ustalenie salda) i `documents.*` (lista, podsumowanie, wysyłanie `FormData`, zmiana metadanych, usuwanie, zużycie miejsca, `contentUrl`); listy zwracają `{ items, nextCursor }`, a błędy `ApiError`.
+- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session.*`, `people.*` (lista, karta, zmiana, dane wrażliwe, dziennik, nowa umowa), `contracts.*`, `positions.*`, `units.list()`, `timesheets.*` (miesiące osoby, zestawienie firmy, pobranie CSV), `leave.*` (wnioski, decyzja, wycofanie, kalendarz, dni pracy, saldo, ustalenie salda) i `documents.*` (lista, podsumowanie, wysyłanie `FormData`, zmiana metadanych, usuwanie, zużycie miejsca, `contentUrl`); listy zwracają `{ items, nextCursor }`, a błędy `ApiError`.
 
 ## Zestawy testów
 
