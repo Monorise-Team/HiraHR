@@ -48,7 +48,7 @@ import { decryptBytes, encryptBytes } from "./field-encryption";
 import { deleteObject, getObject, putObject } from "./file-storage";
 import { decodeCursor, encodeCursor, fromIsoDate, queryRecord, toIsoDate, todayInPoland } from "./people-service";
 import { assertPermission, assertProductAccess, getPermissionSnapshot } from "./permissions";
-import { assertPersonNotRemoved } from "./person-removals";
+import { assertPersonNotRemoved, assertPersonWritable } from "./person-removals";
 import { getStorageAllowance, reportStorageChange } from "./storage-limit";
 
 /**
@@ -157,6 +157,11 @@ function resolveUploader(
   return null;
 }
 
+/** Przyciski zmian w interfejsie: akt osoby z usuniętymi danymi nikt nie zmienia (K-26). */
+function canManageInView(context: DocumentsContext): boolean {
+  return context.access.canManage && context.removal === null;
+}
+
 function toDocumentView(row: DocumentRow, context: DocumentsContext, caller: Caller): EmployeeDocument {
   return {
     id: row.id,
@@ -173,7 +178,7 @@ function toDocumentView(row: DocumentRow, context: DocumentsContext, caller: Cal
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     contentUrl: documentContentUrl(row.id),
-    access: { canManage: context.access.canManage },
+    access: { canManage: canManageInView(context) },
   };
 }
 
@@ -297,8 +302,8 @@ export async function getDocumentsSummary(caller: Caller, employeeId: string): P
     counts,
     access: {
       canRead: context.access.canRead,
-      canManage: context.access.canManage,
-      canUpload: context.access.canManage,
+      canManage: canManageInView(context),
+      canUpload: canManageInView(context),
     },
   };
 }
@@ -448,7 +453,7 @@ export async function uploadEmployeeDocument(
   try {
     created = await withUser(getDb(), caller, async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('hirahr:documents:' || ${caller.organizationId}, 0))`;
-      await assertPersonNotRemoved(tx, caller.organizationId, employeeId);
+      await assertPersonWritable(tx, caller.organizationId, employeeId);
       const aggregate = await tx.employeeDocument.aggregate({ _sum: { sizeBytes: true } });
       const currentUsed = Number(aggregate._sum.sizeBytes ?? 0);
       if (allowance !== null && currentUsed + bytes.byteLength > allowance.quotaBytes) {
@@ -561,13 +566,13 @@ export async function updateEmployeeDocument(
   const input = UpdateDocumentInput.parse(raw);
 
   const updated = await withUser(getDb(), caller, async (tx) => {
+    await assertPersonWritable(tx, caller.organizationId, document.employeeId);
     // Blokada wiersza: równoczesne usunięcie kończy się 404, a nie błędem Prisma (P2025)
     const locked = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM "public"."employee_documents" WHERE id = ${document.id}::uuid FOR UPDATE`;
     if (locked.length === 0) {
       throw new ApiFailure(404, "NOT_FOUND", DOCUMENT_NOT_FOUND_MESSAGE);
     }
-    await assertPersonNotRemoved(tx, caller.organizationId, document.employeeId);
     const row = await tx.employeeDocument.update({
       where: { id: document.id },
       data: {
@@ -606,7 +611,7 @@ export async function deleteEmployeeDocument(caller: Caller, documentId: string)
   }
 
   await withUser(getDb(), caller, async (tx) => {
-    await assertPersonNotRemoved(tx, caller.organizationId, document.employeeId);
+    await assertPersonWritable(tx, caller.organizationId, document.employeeId);
     const removed = await tx.employeeDocument.deleteMany({ where: { id: document.id } });
     if (removed.count === 0) {
       throw new ApiFailure(404, "NOT_FOUND", DOCUMENT_NOT_FOUND_MESSAGE);

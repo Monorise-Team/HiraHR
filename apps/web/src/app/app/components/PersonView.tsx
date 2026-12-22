@@ -6,7 +6,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { formatApiError } from "../api-errors";
 import { VIEW_HASHES } from "../app-views";
-import { formatAddress, formatDate, PERSON_STATUS_LABELS } from "../people-ui";
+import { formatAddress, formatDate, formatRemoval, PERSON_STATUS_LABELS } from "../people-ui";
 import { ContractsSection } from "./ContractsSection";
 import { DocumentsSection } from "./DocumentsSection";
 import { LeaveSection } from "./LeaveSection";
@@ -86,6 +86,8 @@ export function PersonView({
           </div>
         </div>
       </div>
+
+      {card.removal ? <Banner tone="neutral" message={formatRemoval(card.removal)} /> : null}
 
       <ProfileSection client={client} card={card} onChange={setCard} />
       <ContractsSection client={client} card={card} onChanged={load} />
@@ -294,7 +296,7 @@ function ProfileSection({
           <Field label="Prywatny telefon">{profile.personalPhone ?? "—"}</Field>
           <Field label="Adres zamieszkania">{formatAddress(profile.homeAddress)}</Field>
           <Field label="Adres do korespondencji">
-            {profile.mailingAddress ? formatAddress(profile.mailingAddress) : "Jak zamieszkania"}
+            {profile.mailingAddress || card.removal ? formatAddress(profile.mailingAddress) : "Jak zamieszkania"}
           </Field>
           <Field label="Kontakt w nagłych wypadkach">
             {profile.emergencyContact

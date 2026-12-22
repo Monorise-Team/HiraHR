@@ -5,7 +5,7 @@ import {
   type TimotimeTimesheetDay,
   type TimotimeTimesheetTotals,
 } from "@monorise-team/events";
-import { getPersonRemovalStatus, type RawQueryLike } from "./person-removals";
+import { getPersonRemovalStatus, lockPersonForWrite, type RawQueryLike } from "./person-removals";
 
 /**
  * Odbiór zatwierdzonych miesięcy czasu pracy z TimoTime (K-11, ADR-0122).
@@ -49,6 +49,7 @@ async function openTimesheetScope(
     return null;
   }
   // Osoba całkowicie usunięta nie może dostać spóźnionego miesiąca czasu pracy (K-26, ADR-0120).
+  await lockPersonForWrite(tx, event.organizationId, employeeId);
   if ((await getPersonRemovalStatus(tx, event.organizationId, employeeId)) === "PURGED") {
     return null;
   }

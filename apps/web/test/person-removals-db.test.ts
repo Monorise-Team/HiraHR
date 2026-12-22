@@ -29,9 +29,23 @@ import { getDb } from "@/server/db";
 import { buildDocumentStorageKey } from "@/server/document-helpers";
 import { createCoreEventConsumer } from "@/server/event-feed";
 import { encryptField, generateKeyEntry } from "@/server/field-encryption";
-import { createContract, getPersonCard, updatePersonProfile } from "@/server/people-service";
+import { deleteEmployeeDocument, getDocumentsSummary } from "@/server/documents-service";
+import { cancelLeaveRequest, getLeaveBalance, listLeaveRequests } from "@/server/leave-service";
+import {
+  createContract,
+  getPersonCard,
+  getSensitiveData,
+  listPeople,
+  updatePersonProfile,
+} from "@/server/people-service";
 import { invalidatePermissionCache } from "@/server/permissions";
-import { createHiraHRPersonRemovals, createPersonRemovalStore, PERSON_REMOVED_MESSAGE } from "@/server/person-removals";
+import { getCompanyTimesheetMonth } from "@/server/timesheet-service";
+import {
+  assertPersonWritable,
+  createHiraHRPersonRemovals,
+  createPersonRemovalStore,
+  PERSON_REMOVED_MESSAGE,
+} from "@/server/person-removals";
 
 const FAKE_CORE_URL = "http://core.person-removals.test";
 const CLIENT = { clientId: "hirahr-web", clientSecret: "sekret-klienta-tylko-do-testow" };
@@ -153,7 +167,7 @@ async function addRecords(person: Person): Promise<SeededRecords> {
         endDate: new Date("2026-11-30T00:00:00.000Z"),
         fteNumerator: 1,
         fteDenominator: 1,
-        salaryEncrypted: encryptField(JSON.stringify({ amountMinor: 800000, currency: "PLN", period: "MONTHLY" }), {
+        salaryEncrypted: encryptField(JSON.stringify({ amount: "8000.00", currency: "PLN", period: "MONTH" }), {
           organizationId: person.organizationId,
           recordId: contractId,
           field: "salary",
@@ -302,7 +316,7 @@ async function addRecords(person: Person): Promise<SeededRecords> {
         resourceVersion: 1,
         revision: 1,
         days: [],
-        totals: {},
+        totals: { ...timotimeTimesheetTotals([]) },
         approvedAt: at("2026-12-01T08:00:00"),
       },
     }),
@@ -681,7 +695,8 @@ describe("Baza i serwisy chronią akta po usunięciu osoby", () => {
       expect((await tx.sensitiveAccessLog.deleteMany({ where: { employeeId: jan.employeeId } })).count).toBe(0);
       expect((await tx.documentAccessLog.deleteMany({ where: { employeeId: jan.employeeId } })).count).toBe(0);
       expect((await tx.employeeDocument.deleteMany({ where: { employeeId: jan.employeeId } })).count).toBe(0);
-      expect(await tx.employmentContract.count({ where: { employeeId: anna.employeeId } })).toBe(0);
+      // Zlecenie Jana nie daje prawa do umów innych osób
+      expect((await tx.employmentContract.deleteMany({ where: { employeeId: anna.employeeId } })).count).toBe(0);
     });
 
     // Podczas usuwania można wyłącznie wyczyścić wyznaczone kolumny
@@ -746,22 +761,85 @@ describe("Baza i serwisy chronią akta po usunięciu osoby", () => {
     expect(downloadEntry.action).toBe("DOWNLOAD");
   });
 
-  it("zapis przez serwis dla usuniętej osoby zwraca 409", async () => {
+  it("kadry widzą zatrzymane akta tylko do odczytu, a osoby usuniętej w całości już nie", async () => {
     const ewaCaller = callerFor(ewa);
-    // Rozgrzanie pamięci katalogu Core przed anonimizacją (people-access ukrywa status ANONYMIZED)
-    await getPersonCard(ewaCaller, jan.employeeId);
+    const janRecords = await addRecords(jan);
+    const people = async (removed?: "true") =>
+      (await listPeople(ewaCaller, new URLSearchParams(removed ? { removed } : {}))).items;
+    expect((await getPersonCard(ewaCaller, jan.employeeId)).removal).toBeNull();
+
     await removeInCore(jan);
+    await removeInCore(anna);
 
+    const removal = { removedAt: expect.any(String), retainedUntil: "2036-12-31" };
+    expect((await people()).map(({ employeeId }) => employeeId)).toEqual([ewa.employeeId]);
+    expect(await people("true")).toEqual([
+      expect.objectContaining({ employeeId: jan.employeeId, firstName: "Usunięta osoba", removal }),
+    ]);
+
+    const card = await getPersonCard(ewaCaller, jan.employeeId);
+    expect(card).toMatchObject({
+      removal,
+      contracts: [{ id: janRecords.contractId }],
+      access: { canUpdateProfile: false, canManageContracts: false, canUpdateSensitive: false, canReadSensitive: true },
+    });
+    expect((await getSensitiveData(ewaCaller, jan.employeeId)).pesel).toBe(TEST_PESEL);
+    expect(await getDocumentsSummary(ewaCaller, jan.employeeId)).toMatchObject({
+      counts: { A: 1, OTHER: 0 },
+      access: { canRead: true, canManage: false, canUpload: false },
+    });
+    const leaves = await listLeaveRequests(ewaCaller, new URLSearchParams({ employeeId: jan.employeeId }));
+    expect(leaves.items).toMatchObject([{ status: "APPROVED", access: { canCancel: false, canDecide: false } }]);
+    expect(await getLeaveBalance(ewaCaller, jan.employeeId, new URLSearchParams({ year: "2026" }))).toMatchObject({
+      access: { canRequest: false, canManage: false, canEnterSick: false },
+    });
+
+    const november = await getCompanyTimesheetMonth(ewaCaller, "2026-11", { now: at("2026-12-22T10:00:00") });
+    expect(november.approved.map(({ person }) => person)).toEqual([
+      { employeeId: jan.employeeId, firstName: "", lastName: expect.stringMatching(/^Usunięta osoba #\d+$/) },
+    ]);
+
+    const refused = { status: 409, code: "CONFLICT", message: PERSON_REMOVED_MESSAGE };
     await expect(
-      createContract(ewaCaller, jan.employeeId, {
-        type: "INDEFINITE",
-        startDate: "2027-01-01",
-        fte: "1/1",
-      }),
-    ).rejects.toMatchObject({ status: 409, code: "CONFLICT", message: PERSON_REMOVED_MESSAGE });
-
+      createContract(ewaCaller, jan.employeeId, { type: "INDEFINITE", startDate: "2027-01-01", fte: "1/1" }),
+    ).rejects.toMatchObject(refused);
     await expect(
       updatePersonProfile(ewaCaller, jan.employeeId, { personalPhone: "+48 600 999 999" }),
-    ).rejects.toMatchObject({ status: 409, code: "CONFLICT", message: PERSON_REMOVED_MESSAGE });
+    ).rejects.toMatchObject(refused);
+    await expect(deleteEmployeeDocument(ewaCaller, janRecords.docAId)).rejects.toMatchObject(refused);
+    await expect(cancelLeaveRequest(ewaCaller, janRecords.approvedLeaveId)).rejects.toMatchObject(refused);
+
+    // Anna nie miała żadnych akt, więc nie ma czego pokazać
+    await expect(getPersonCard(ewaCaller, anna.employeeId)).rejects.toMatchObject({ status: 404 });
+    // Osoba bez uprawnień nadal nie dowie się, że te akta istnieją
+    const ola = addPerson("Ola", "Zielona");
+    await expect(getPersonCard(callerFor(ola), jan.employeeId)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("usuwanie czeka na zapis, który już trwa, i czyści też jego dane", async () => {
+    let startRemoval = () => {};
+    const saving = new Promise<void>((resolve) => (startRemoval = resolve));
+    const write = withUser(getDb(), asEwa(), async (tx) => {
+      await assertPersonWritable(tx, acme.id, jan.employeeId);
+      startRemoval();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await tx.employmentContract.create({
+        data: {
+          id: uuidv7(),
+          organizationId: acme.id,
+          employeeId: jan.employeeId,
+          type: "FIXED_TERM",
+          startDate: new Date("2026-01-01T00:00:00.000Z"),
+          endDate: new Date("2026-11-30T00:00:00.000Z"),
+          fteNumerator: 1,
+          fteDenominator: 1,
+          notes: "Notatka zapisana w chwili usuwania",
+          createdByAccountId: ewa.accountId,
+        },
+      });
+    });
+    await saving;
+    await Promise.all([write, removeInCore(jan)]);
+    expect((await recordsOf(jan)).contracts).toMatchObject([{ type: "FIXED_TERM", notes: null }]);
   });
 });

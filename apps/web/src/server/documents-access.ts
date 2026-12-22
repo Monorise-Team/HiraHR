@@ -1,19 +1,19 @@
 import "server-only";
 import { scopeOf, type PermissionSnapshot } from "@monorise-team/permissions";
-import { HIRAHR_PERMISSIONS } from "@hirahr/contracts";
+import { HIRAHR_PERMISSIONS, type PersonRemovalInfo } from "@hirahr/contracts";
 import { ApiFailure } from "./api";
 import type { Caller } from "./auth";
 import { getOrganizationDirectory, type DirectoryPerson, type OrganizationDirectory } from "./core-directory";
-import { isVisibleStatus, PERSON_NOT_FOUND_MESSAGE, scopeCoversPerson } from "./people-access";
+import { PERSON_NOT_FOUND_MESSAGE, requireVisiblePerson, scopeCoversPerson } from "./people-access";
 import { assertProductAccess, getPermissionSnapshot } from "./permissions";
 
 /**
- * Dostęp do akt osobowych i dokumentów (etap 3, ADR-0104):
+ * Dostęp do akt osobowych i dokumentów (etap 3, ADR-0104); akta osoby z usuniętymi danymi są tylko do odczytu (K-26):
  * - sama osoba widzi tylko własne dokumenty z `visibleToEmployee = true` i nie może dodawać plików,
  * - `hirahr.documents.read` albo `hirahr.documents.manage` obejmujące osobę (firma, jednostki z poddrzewem
  *   z migawki albo `RESOURCE = employeeId`) dają wgląd we wszystkie dokumenty osoby,
  * - `hirahr.documents.manage` obejmujące osobę pozwala dodawać, zmieniać metadane i usuwać dokumenty,
- * - osoba nieistniejąca, zanonimizowana albo spoza zasięgu daje `404`; osoba, której kartotekę widać
+ * - osoba nieistniejąca, usunięta w całości albo spoza zasięgu daje `404`; osoba, której kartotekę widać
  *   (`employees.read`), ale bez praw do dokumentów i nie będąca samą sobą, daje `403`.
  */
 
@@ -35,6 +35,7 @@ export interface DocumentsContext {
   readonly person: DirectoryPerson;
   readonly unitIds: readonly string[];
   readonly access: DocumentsAccess;
+  readonly removal: PersonRemovalInfo | null;
 }
 
 export function documentsAccessFor(
@@ -62,7 +63,7 @@ export function canSeeDocument(access: DocumentsAccess, document: { readonly vis
 
 /**
  * Ładuje kontekst akt osobowych wskazanej osoby.
- * Osoba nieistniejąca, zanonimizowana albo całkiem spoza zasięgu daje `404`; osoba, której kartotekę
+ * Osoba nieistniejąca, usunięta w całości albo całkiem spoza zasięgu daje `404`; osoba, której kartotekę
  * widać przez `employees.read`, ale bez praw do dokumentów, daje `403` (chyba że `hideForbidden = true`).
  */
 export async function loadDocumentsContext(
@@ -73,10 +74,7 @@ export async function loadDocumentsContext(
   const snapshot = await getPermissionSnapshot(caller);
   assertProductAccess(snapshot);
   const directory = await getOrganizationDirectory(caller.organizationId);
-  const person = directory.people.get(employeeId);
-  if (!person || !isVisibleStatus(person.status)) {
-    throw new ApiFailure(404, "NOT_FOUND", notFoundMessage);
-  }
+  const { person, removal } = await requireVisiblePerson(directory, caller.organizationId, employeeId, notFoundMessage);
   const unitIds = directory.unitsByEmployee.get(employeeId) ?? [];
   const access = documentsAccessFor(caller, snapshot, employeeId, unitIds);
   if (!access.canView) {
@@ -90,5 +88,5 @@ export async function loadDocumentsContext(
     }
     throw new ApiFailure(404, "NOT_FOUND", notFoundMessage);
   }
-  return { snapshot, directory, person, unitIds, access };
+  return { snapshot, directory, person, unitIds, access, removal };
 }

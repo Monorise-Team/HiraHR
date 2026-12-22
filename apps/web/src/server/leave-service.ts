@@ -21,6 +21,7 @@ import {
   type LeaveStatus,
   type LeaveType,
   type PaginatedResult,
+  type PersonRemovalInfo,
   type VacationBaseDays,
 } from "@hirahr/contracts";
 import { uuidv7, withUser, type Tx } from "@hirahr/db";
@@ -37,7 +38,7 @@ import {
   notifyLeaveRequested,
 } from "./leave-notifications";
 import { pageByOffset } from "./pagination";
-import { isVisibleStatus, PERSON_NOT_FOUND_MESSAGE, scopeCoversPerson } from "./people-access";
+import { isVisibleStatus, PERSON_NOT_FOUND_MESSAGE, requireVisiblePerson, scopeCoversPerson } from "./people-access";
 import {
   decodeCursor,
   encodeCursor,
@@ -48,7 +49,7 @@ import {
   todayInPoland,
 } from "./people-service";
 import { assertProductAccess, canOrganizationWide, getPermissionSnapshot } from "./permissions";
-import { assertPersonNotRemoved } from "./person-removals";
+import { assertPersonWritable } from "./person-removals";
 import { countWorkingDays } from "@/lib/polish-calendar";
 import { requireCompanyCalendarDays, requireCompanyDaysOff } from "./company-calendar";
 
@@ -92,10 +93,11 @@ interface LeaveContext {
   readonly person: DirectoryPerson;
   readonly unitIds: readonly string[];
   readonly access: LeaveAccess;
+  readonly removal: PersonRemovalInfo | null;
 }
 
 /**
- * Kontekst urlopów osoby. Osoba nieistniejąca, zanonimizowana albo całkiem spoza zasięgu daje `404`;
+ * Kontekst urlopów osoby. Osoba nieistniejąca, usunięta w całości albo całkiem spoza zasięgu daje `404`;
  * osoba, której kartotekę widać (`employees.read`), ale bez praw do urlopów, daje `403`.
  * `hideForbidden` zamienia `403` na `404` (np. gdy żądanie wskazuje wniosek, a nie osobę).
  */
@@ -107,10 +109,7 @@ async function loadLeaveContext(
   const snapshot = await getPermissionSnapshot(caller);
   assertProductAccess(snapshot);
   const directory = await getOrganizationDirectory(caller.organizationId);
-  const person = directory.people.get(employeeId);
-  if (!person || !isVisibleStatus(person.status)) {
-    throw new ApiFailure(404, "NOT_FOUND", notFoundMessage);
-  }
+  const { person, removal } = await requireVisiblePerson(directory, caller.organizationId, employeeId, notFoundMessage);
   const unitIds = directory.unitsByEmployee.get(employeeId) ?? [];
   const access = leaveAccessFor(caller, snapshot, employeeId, unitIds);
   if (!access.canView) {
@@ -124,7 +123,12 @@ async function loadLeaveContext(
     }
     throw new ApiFailure(404, "NOT_FOUND", notFoundMessage);
   }
-  return { snapshot, directory, person, unitIds, access };
+  return { snapshot, directory, person, unitIds, access, removal };
+}
+
+/** Przyciski zmian w interfejsie: urlopów osoby z usuniętymi danymi nikt nie zmienia (K-26). */
+function viewAccess({ access, removal }: Pick<LeaveContext, "access" | "removal">): LeaveAccess {
+  return removal ? { ...access, self: false, canDecide: false, canManage: false } : access;
 }
 
 // ── Widoki ──────────────────────────────────────────────────────────────────
@@ -232,12 +236,13 @@ export function suggestEntitledDays(
 }
 
 /** Co zalogowana osoba może zrobić z urlopami osoby (przyciski w interfejsie; serwer sprawdza to ponownie). */
-function balanceAccess(context: Pick<LeaveContext, "access" | "snapshot">): LeaveBalance["access"] {
+function balanceAccess(context: Pick<LeaveContext, "access" | "snapshot" | "removal">): LeaveBalance["access"] {
   const keys = HIRAHR_PERMISSIONS.keys;
+  const access = viewAccess(context);
   return {
-    canRequest: context.access.self && can(context.snapshot, keys["leave.request"]),
-    canManage: context.access.canManage,
-    canEnterSick: canOrganizationWide(context.snapshot, keys["leave.manage"]),
+    canRequest: access.self && can(context.snapshot, keys["leave.request"]),
+    canManage: access.canManage,
+    canEnterSick: context.removal === null && canOrganizationWide(context.snapshot, keys["leave.manage"]),
   };
 }
 
@@ -352,7 +357,7 @@ export async function updateLeaveEntitlement(
   };
   return withUser(getDb(), caller, async (tx) => {
     await lockPerson(tx, caller, employeeId);
-    await assertPersonNotRemoved(tx, caller.organizationId, employeeId);
+    await assertPersonWritable(tx, caller.organizationId, employeeId);
     await tx.leaveEntitlement.upsert({
       where: { organizationId_employeeId_year: { organizationId: caller.organizationId, employeeId, year } },
       create: { organizationId: caller.organizationId, employeeId, year, ...data },
@@ -478,7 +483,7 @@ export async function createLeaveRequest(caller: Caller, raw: unknown): Promise<
   const now = new Date();
   const { row, emitted } = await withUser(getDb(), caller, async (tx) => {
     await lockPerson(tx, caller, employeeId);
-    await assertPersonNotRemoved(tx, caller.organizationId, employeeId);
+    await assertPersonWritable(tx, caller.organizationId, employeeId);
     const overlap = await tx.leaveRequest.findFirst({
       where: { employeeId, status: { in: ACTIVE_STATUSES }, startDate: { lte: end }, endDate: { gte: start } },
       select: { id: true },
@@ -581,7 +586,7 @@ export async function decideLeaveRequest(caller: Caller, requestId: string, raw:
   const decidedAt = new Date();
   const { updated, emitted } = await withUser(getDb(), caller, async (tx) => {
     await lockPerson(tx, caller, row.employeeId);
-    await assertPersonNotRemoved(tx, caller.organizationId, row.employeeId);
+    await assertPersonWritable(tx, caller.organizationId, row.employeeId);
     if (input.decision === "APPROVE") {
       // Kadry mogły w międzyczasie zmniejszyć saldo: oczekujący wniosek jest już w nim policzony.
       await assertPoolAvailable(tx, caller, row.employeeId, row.type, row.startDate.getUTCFullYear(), 0);
@@ -647,7 +652,7 @@ export async function cancelLeaveRequest(caller: Caller, requestId: string): Pro
   }
   const { updated, emitted } = await withUser(getDb(), caller, async (tx) => {
     await lockPerson(tx, caller, row.employeeId);
-    await assertPersonNotRemoved(tx, caller.organizationId, row.employeeId);
+    await assertPersonWritable(tx, caller.organizationId, row.employeeId);
     const result = await tx.leaveRequest.updateMany({
       where: { id: requestId, status: row.status },
       data: { status: "CANCELLED" },
@@ -767,7 +772,7 @@ export async function listLeaveRequests(
   const page = rows.slice(0, query.limit);
   const last = page[page.length - 1];
   return {
-    items: page.map((row) => toRequestView(row, context.directory, context.access, caller.accountId, today)),
+    items: page.map((row) => toRequestView(row, context.directory, viewAccess(context), caller.accountId, today)),
     nextCursor: rows.length > query.limit && last ? encodeCursor({ d: toIsoDate(last.startDate), id: last.id }) : null,
   };
 }

@@ -17,11 +17,10 @@ import { UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { formatApiError } from "../api-errors";
 import { personHash } from "../app-views";
-import { CONTRACT_TYPE_LABELS, PERSON_STATUS_LABELS } from "../people-ui";
+import { CONTRACT_TYPE_LABELS, formatDate, PERSON_STATUS_LABELS } from "../people-ui";
 
 const PAGE_SIZE = 50;
 
-/** Lista ludzi w zasięgu uprawnień `hirahr.employees.read` (wyszukiwanie, filtr jednostki, kolejne strony). */
 /** Formularz zatrudnienia nowej osoby (K-06): osoba trafia do MonoriseCore bez konta; zaproszenie wysyła Portal. */
 function HireForm({ client, onHired }: { client: HiraHRClient; onHired: (employeeId: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -95,6 +94,10 @@ function HireForm({ client, onHired }: { client: HiraHRClient; onHired: (employe
   );
 }
 
+/**
+ * Lista ludzi w zasięgu uprawnień `hirahr.employees.read` (wyszukiwanie, filtr jednostki, kolejne strony). Filtr
+ * „Pokaż” pojawia się dopiero, gdy firma ma akta osób z usuniętymi danymi (K-26).
+ */
 export function PeopleView({
   client,
   units,
@@ -107,6 +110,8 @@ export function PeopleView({
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [unitId, setUnitId] = useState("");
+  const [hasRemoved, setHasRemoved] = useState(false);
+  const [removed, setRemoved] = useState(false);
   const [result, setResult] = useState<{
     key: string;
     items: PersonListItem[];
@@ -117,7 +122,7 @@ export function PeopleView({
   const [moreError, setMoreError] = useState<string | null>(null);
 
   const unitNames = useMemo(() => new Map(units.map((unit) => [unit.id, unit.name])), [units]);
-  const requestKey = JSON.stringify([query, unitId]);
+  const requestKey = JSON.stringify([query, unitId, removed]);
   // Ładowanie trwa, dopóki wynik nie dotyczy bieżących filtrów (bez ustawiania stanu w efekcie)
   const loading = result?.key !== requestKey;
   const items = loading ? [] : result.items;
@@ -132,26 +137,46 @@ export function PeopleView({
 
   useEffect(() => {
     let cancelled = false;
-    const key = JSON.stringify([query, unitId]);
-    client.people.list({ search: query || undefined, unitId: unitId || undefined, limit: PAGE_SIZE }).then(
+    client.people.list({ removed: "true", limit: 1 }).then(
       (page) => {
-        if (!cancelled) setResult({ key, items: page.items, nextCursor: page.nextCursor, error: null });
+        if (!cancelled) setHasRemoved(page.items.length > 0);
       },
-      (failure: unknown) => {
-        if (!cancelled) {
-          setResult({
-            key,
-            items: [],
-            nextCursor: null,
-            error: formatApiError(failure, "Nie udało się wczytać listy ludzi."),
-          });
-        }
-      },
+      () => undefined,
     );
     return () => {
       cancelled = true;
     };
-  }, [client, query, unitId]);
+  }, [client]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const key = JSON.stringify([query, unitId, removed]);
+    client.people
+      .list({
+        search: query || undefined,
+        unitId: unitId || undefined,
+        removed: removed ? "true" : undefined,
+        limit: PAGE_SIZE,
+      })
+      .then(
+        (page) => {
+          if (!cancelled) setResult({ key, items: page.items, nextCursor: page.nextCursor, error: null });
+        },
+        (failure: unknown) => {
+          if (!cancelled) {
+            setResult({
+              key,
+              items: [],
+              nextCursor: null,
+              error: formatApiError(failure, "Nie udało się wczytać listy ludzi."),
+            });
+          }
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [client, query, unitId, removed]);
 
   const loadMore = useCallback(async () => {
     if (!nextCursor) return;
@@ -160,6 +185,7 @@ export function PeopleView({
       const page = await client.people.list({
         search: query || undefined,
         unitId: unitId || undefined,
+        removed: removed ? "true" : undefined,
         limit: PAGE_SIZE,
         cursor: nextCursor,
       });
@@ -172,7 +198,7 @@ export function PeopleView({
     } finally {
       setLoadingMore(false);
     }
-  }, [client, nextCursor, query, unitId]);
+  }, [client, nextCursor, query, unitId, removed]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -190,7 +216,7 @@ export function PeopleView({
         />
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_16rem]">
+      <div className={hasRemoved ? "grid gap-3 sm:grid-cols-[1fr_14rem_14rem]" : "grid gap-3 sm:grid-cols-[1fr_16rem]"}>
         <TextField
           label="Szukaj"
           placeholder="Imię lub nazwisko"
@@ -206,6 +232,16 @@ export function PeopleView({
             </option>
           ))}
         </Select>
+        {hasRemoved ? (
+          <Select
+            label="Pokaż"
+            value={removed ? "removed" : "current"}
+            onChange={(event) => setRemoved(event.target.value === "removed")}
+          >
+            <option value="current">Bieżące osoby</option>
+            <option value="removed">Osoby z usuniętymi danymi</option>
+          </Select>
+        ) : null}
       </div>
 
       {error ? <Banner tone="danger" message={error} /> : null}
@@ -238,7 +274,11 @@ export function PeopleView({
                   <ListItem
                     leading={<Avatar name={person.fullName} size="sm" />}
                     title={person.fullName}
-                    subtitle={[person.currentPosition?.name, unitLabel].filter(Boolean).join(" · ") || "Bez stanowiska"}
+                    subtitle={
+                      person.removal
+                        ? `Akta zostają do ${formatDate(person.removal.retainedUntil)}`
+                        : [person.currentPosition?.name, unitLabel].filter(Boolean).join(" · ") || "Bez stanowiska"
+                    }
                     meta={
                       person.status !== "ACTIVE" ? (
                         <Badge tone="neutral">{PERSON_STATUS_LABELS[person.status] ?? person.status}</Badge>

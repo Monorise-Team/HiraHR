@@ -1,5 +1,5 @@
 import "server-only";
-import { HIRAHR_PERMISSIONS } from "@hirahr/contracts";
+import { HIRAHR_PERMISSIONS, type PersonRemovalInfo } from "@hirahr/contracts";
 import { applyPersonRemovalScope, type PrismaClient, type Tx } from "@hirahr/db";
 import { createPersonRemovals, type PersonRemoval, type PersonRemovals } from "@monorise-team/sdk";
 import { ApiFailure } from "./api";
@@ -69,20 +69,6 @@ function safeErrorLabel(error: unknown): string {
   return typeof status === "number" ? `${name} (HTTP ${status})` : name;
 }
 
-function isMissingStorageObject(error: unknown): boolean {
-  if (error instanceof ApiFailure && error.status === 404) return true;
-  if (!error || typeof error !== "object") return false;
-  const record = error as {
-    name?: unknown;
-    Code?: unknown;
-    status?: unknown;
-    $metadata?: { httpStatusCode?: unknown };
-  };
-  if (record.name === "NoSuchKey" || record.name === "NotFound") return true;
-  if (record.Code === "NoSuchKey" || record.Code === "NotFound") return true;
-  return record.status === 404 || record.$metadata?.httpStatusCode === 404;
-}
-
 /**
  * Termin przechowywania akt w formacie RRRR-MM-DD albo `null`, gdy nie ma czego zatrzymywać albo termin już minął.
  * Rok R to najpóźniejszy rok z min(koniec umowy, dzień zdarzenia) po wszystkich umowach, a bez umów rok zdarzenia.
@@ -119,7 +105,64 @@ export async function isPersonRemoved(tx: RawQueryLike, organizationId: string, 
   return (await getPersonRemovalStatus(tx, organizationId, employeeId)) !== "ACTIVE";
 }
 
-/** Rzuca 409, gdy dane osoby usunięto i jej akta są tylko do odczytu. */
+function toRemovalInfo(row: { createdAt: Date; retainedUntil: Date }): PersonRemovalInfo {
+  return { removedAt: row.createdAt.toISOString(), retainedUntil: row.retainedUntil.toISOString().slice(0, 10) };
+}
+
+/** Zatrzymane akta osoby; `PURGED`, gdy nic już nie zostało, a `null`, gdy danych osoby nie usuwano. */
+export async function findPersonRemoval(
+  organizationId: string,
+  employeeId: string,
+): Promise<PersonRemovalInfo | "PURGED" | null> {
+  const row = await getDb().personRemoval.findUnique({
+    where: { organizationId_employeeId: { organizationId, employeeId } },
+    select: { createdAt: true, retainedUntil: true },
+  });
+  if (!row) return null;
+  return row.retainedUntil ? toRemovalInfo({ ...row, retainedUntil: row.retainedUntil }) : "PURGED";
+}
+
+/** Osoby z firmy, których dane usunięto: z zatrzymanymi aktami albo `null`, gdy nic już nie zostało. */
+export async function listPersonRemovals(organizationId: string): Promise<Map<string, PersonRemovalInfo | null>> {
+  const rows = await getDb().personRemoval.findMany({
+    where: { organizationId },
+    select: { employeeId: true, createdAt: true, retainedUntil: true },
+  });
+  return new Map(
+    rows.map(({ employeeId, createdAt, retainedUntil }) => [
+      employeeId,
+      retainedUntil ? toRemovalInfo({ createdAt, retainedUntil }) : null,
+    ]),
+  );
+}
+
+/**
+ * Zapis danych osoby bierze blokadę wspólną, a usuwanie jej danych wyłączną (do końca transakcji). Bez tego umowa
+ * zapisywana w chwili usuwania mogłaby zostać w bazie z notatką albo bez terminu przechowywania.
+ */
+export async function lockPersonForWrite(
+  tx: { $executeRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<number> },
+  organizationId: string,
+  employeeId: string,
+): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${personLockKey(organizationId, employeeId)}, 0))`;
+}
+
+async function lockPersonForRemoval(tx: RawTx, organizationId: string, employeeId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${personLockKey(organizationId, employeeId)}, 0))`;
+}
+
+function personLockKey(organizationId: string, employeeId: string): string {
+  return `hirahr:person:${organizationId}:${employeeId}`;
+}
+
+/** Początek każdego zapisu danych osoby w transakcji: czeka na trwające usuwanie i rzuca 409, gdy dane już usunięto. */
+export async function assertPersonWritable(tx: RawTx, organizationId: string, employeeId: string): Promise<void> {
+  await lockPersonForWrite(tx, organizationId, employeeId);
+  await assertPersonNotRemoved(tx, organizationId, employeeId);
+}
+
+/** Rzuca 409, gdy dane osoby usunięto i jej akta są tylko do odczytu. W transakcji zapisu: `assertPersonWritable`. */
 export async function assertPersonNotRemoved(
   db: RawQueryLike,
   organizationId: string,
@@ -217,6 +260,7 @@ async function clearRecordTexts(tx: RawTx, organizationId: string, employeeId: s
  */
 export async function removePersonInTx(tx: RawTx, person: RemovedPerson, now: Date = new Date()): Promise<void> {
   const { requestId, organizationId, employeeId, accountId } = person;
+  await lockPersonForRemoval(tx, organizationId, employeeId);
   const added = await tx.$executeRaw`
     INSERT INTO "public"."person_removals" ("request_id", "organization_id", "employee_id")
     VALUES (${requestId}::uuid, ${organizationId}::uuid, ${employeeId}::uuid)
@@ -334,11 +378,7 @@ export async function deleteRemovedFiles(options: DeleteRemovedFilesOptions = {}
 
       for (const file of batch) {
         try {
-          try {
-            await deleteFile(file.storageKey);
-          } catch (error) {
-            if (!isMissingStorageObject(error)) throw error;
-          }
+          await deleteFile(file.storageKey);
           await db.personRemovalFile.deleteMany({ where: { storageKey: file.storageKey } });
           changedOrganizations.add(file.organizationId);
         } catch (error) {
@@ -387,6 +427,7 @@ export function createPersonRemovalStore(db: PrismaClient, options: PersonRemova
     },
     purge: ({ requestId, organizationId, employeeId }: PersonRemoval) =>
       db.$transaction(async (tx) => {
+        await lockPersonForRemoval(tx, organizationId, employeeId);
         const updated = await tx.personRemoval.updateMany({
           where: { requestId, retainedUntil: { not: null } },
           data: { retainedUntil: null, confirmedAt: null },

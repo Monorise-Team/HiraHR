@@ -28,9 +28,15 @@ Powód zatrzymania w Core: `EMPLOYEE_FILES`. Termin: 31 grudnia roku `R + 10`, g
 - Transakcja usuwania ustawia `applyPersonRemovalScope` (`app.organization_id`, puste `app.account_id` i `app.outbox_worker`, `app.removed_employee_id`). Samo ustawienie zmiennej bez wiersza w `person_removals` nie daje prawa do zmiany ani usunięcia wiersza.
 - Rola `hira_hr_app` dostała `DELETE` na `employee_profiles`, `leave_entitlements`, `leave_requests`, `employee_timesheets`, `sensitive_access_log` i `document_access_log`, ale restrykcyjne polityki pozwalają na `DELETE` wyłącznie w transakcji usuwania z pustym `retained_until`. Dzienniki dostępu nadal nie mają `UPDATE` i nadal przyjmują nowe wpisy o odczytach.
 - Wyzwalacze `<table>_person_removal_guard` na `employee_profiles`, `employment_contracts`, `leave_entitlements`, `leave_requests` i `employee_documents` blokują zapisy po zleceniu, a w transakcji usuwania pozwalają wyłącznie wyczyścić wyznaczone kolumny do `NULL`.
-- Funkcja `assertPersonNotRemoved` rzuca `409 CONFLICT` we wszystkich zapisach dotyczących usuniętej osoby (profil, dane wrażliwe, umowy, dokumenty, urlopy).
+- Każdy zapis danych osoby (profil, dane wrażliwe, umowy, dokumenty, urlopy) zaczyna transakcję od `assertPersonWritable`: bierze wspólną blokadę osoby i rzuca `409 CONFLICT`, gdy dane usunięto. Usuwanie bierze blokadę wyłączną, więc czeka na trwające zapisy i czyści też ich dane. Nowy zapis danych osoby też musi od tego zaczynać, przed blokadą wierszy.
 - `timesheet-events.ts` zapisuje miesiące z TimoTime dla osoby ze zleceniem z `retained_until` i po cichu pomija zdarzenia dla osoby całkowicie usuniętej.
 - `core-employee-sync.ts` i `employment-events.ts` pomijają osoby ze zleceniem w `person_removals`.
-- Ostrzeżenia z kolejki plików nie logują kluczy magazynu, nazw plików ani danych osoby. Brak obiektu w magazynie S3 jest traktowany jak sukces.
+- Ostrzeżenia z kolejki plików nie logują kluczy magazynu, nazw plików ani danych osoby. Każdy błąd magazynu zostawia plik w kolejce do następnej próby (S3 zgłasza sukces także dla nieistniejącego pliku, więc `404` oznacza brak kubełka).
+
+## Podgląd zatrzymanych akt
+
+- `requireVisiblePerson` (`people-access.ts`) decyduje, czy osobę widać: z zatrzymanymi aktami tak, a po usunięciu w całości `404`. Uprawnienia są te same co przed usunięciem. Core usuwa członkostwa w jednostkach, więc w praktyce akta widzą osoby z uprawnieniem w zakresie całej firmy.
+- Karta osoby i lista ludzi mają pole `removal` (`removedAt`, `retainedUntil`) albo `null`. Pola `access` nie dają wtedy żadnych zmian, więc przyciski znikają. Odczyt PESEL-u i wynagrodzeń oraz pobranie dokumentu nadal trafiają do dziennika.
+- `GET /api/v1/people` pomija osoby z usuniętymi danymi, a `removed=true` zwraca tylko te z zatrzymanymi aktami. Filtr „Pokaż” na ekranie „Ludzie” pojawia się, gdy firma ma choć jedną taką osobę.
 
 Testy: `apps/web/test/person-removals-db.test.ts` (PostgreSQL i atrapa Core) oraz `apps/web/test/person-removals.test.ts` (testy jednostkowe bez bazy).

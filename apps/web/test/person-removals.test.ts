@@ -12,7 +12,6 @@ import {
 } from "@monorise-team/events";
 import type { PrismaClient } from "@hirahr/db";
 import { describe, expect, it, vi } from "vitest";
-import { ApiFailure } from "@/server/api";
 import { createCoreEventConsumer, type EventFeedDb, type EventFeedTx } from "@/server/event-feed";
 import { computeRemovalRetentionUntil, deleteRemovedFiles } from "@/server/person-removals";
 import { saveApprovedTimesheet, saveReopenedTimesheet } from "@/server/timesheet-events";
@@ -34,7 +33,7 @@ describe("computeRemovalRetentionUntil", () => {
 });
 
 describe("deleteRemovedFiles", () => {
-  it("przechodzi wszystkie porcje mimo błędu jednego pliku, traktuje brak obiektu jak sukces i nie loguje kluczy", async () => {
+  it("przechodzi wszystkie porcje mimo błędu jednego pliku, zostawia nieusunięty w kolejce i nie loguje kluczy", async () => {
     const orgA = uuidv7();
     const orgB = uuidv7();
     const req1 = uuidv7();
@@ -65,8 +64,6 @@ describe("deleteRemovedFiles", () => {
     const changedOrgs: string[] = [];
     const deleteFile = vi.fn(async (key: string) => {
       if (key === "documents/a/1/1") throw new Error("Tajny klucz documents/a/1/1 Jan Kowalski");
-      if (key === "documents/a/1/2") throw Object.assign(new Error("Missing"), { name: "NoSuchKey" });
-      if (key === "documents/a/1/3") throw new ApiFailure(404, "NOT_FOUND", "Brak");
     });
 
     await deleteRemovedFiles({
@@ -152,8 +149,9 @@ describe("obsługa zdarzeń dla usuniętych osób", () => {
       data: { requestId, accountId: null },
     });
     await consumer.handle({ ...valid, sequence: "2" });
-    expect(executedSql).toHaveLength(1);
-    expect(executedSql[0]).toContain('INSERT INTO "public"."person_removals"');
+    expect(executedSql).toHaveLength(2);
+    expect(executedSql[0]).toContain("pg_advisory_xact_lock(");
+    expect(executedSql[1]).toContain('INSERT INTO "public"."person_removals"');
   });
 
   it("timesheet-events pomija po cichu osobę PURGED, a zapisuje miesiąc dla RETAINED", async () => {
@@ -192,7 +190,9 @@ describe("obsługa zdarzeń dla usuniętych osób", () => {
       data: { employeeId, month: "2026-11", revision: 1 },
     });
 
-    const purgedExecute = vi.fn(async () => 1);
+    const inserts = (execute: { mock: { calls: unknown[][] } }) =>
+      execute.mock.calls.filter(([query]) => (query as string[]).join("?").includes("INSERT INTO")).length;
+    const purgedExecute = vi.fn(async (_query: TemplateStringsArray, ..._values: unknown[]) => 1);
     const purgedTx = {
       $executeRaw: purgedExecute,
       $queryRaw: async <T>() => [{ retainedUntil: null }] as T,
@@ -200,17 +200,17 @@ describe("obsługa zdarzeń dla usuniętych osób", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await saveApprovedTimesheet(purgedTx, approvedEvent);
     await saveReopenedTimesheet(purgedTx, reopenedEvent);
-    expect(purgedExecute).not.toHaveBeenCalled();
+    expect(inserts(purgedExecute)).toBe(0);
     expect(warn).not.toHaveBeenCalled();
 
-    const retainedExecute = vi.fn(async () => 1);
+    const retainedExecute = vi.fn(async (_query: TemplateStringsArray, ..._values: unknown[]) => 1);
     const retainedTx = {
       $executeRaw: retainedExecute,
       $queryRaw: async <T>() => [{ retainedUntil: new Date("2036-12-31T00:00:00.000Z") }] as T,
     };
     await saveApprovedTimesheet(retainedTx, approvedEvent);
     await saveReopenedTimesheet(retainedTx, reopenedEvent);
-    expect(retainedExecute).toHaveBeenCalledTimes(4);
+    expect(inserts(retainedExecute)).toBe(2);
     warn.mockRestore();
   });
 });

@@ -280,6 +280,13 @@ export const ROUTES = {
       },
       { name: "unitId", in: "query", required: false, description: "Tylko członkowie tej jednostki.", schema: UUID },
       {
+        name: "removed",
+        in: "query",
+        required: false,
+        description: "`true`: tylko osoby, których dane usunięto, a akta zostają do odczytu (ADR-0120).",
+        schema: z.enum(["true", "false"]),
+      },
+      {
         name: "limit",
         in: "query",
         required: false,
@@ -329,7 +336,8 @@ export const ROUTES = {
     summary: "Karta osoby",
     description:
       "Dane z Core, kartoteka, umowy (bez wynagrodzeń) i informacja, które dane wrażliwe są wpisane. Sama osoba " +
-      "widzi zawsze swoją kartę; inni potrzebują `hirahr.employees.read` obejmującego osobę, w przeciwnym razie `404`.",
+      "widzi zawsze swoją kartę; inni potrzebują `hirahr.employees.read` obejmującego osobę, w przeciwnym razie `404`. " +
+      "Pole `removal` ma osoba, której dane usunięto w Core: jej akta można tylko przeglądać do `retainedUntil`.",
     auth: "user",
     successStatus: 200,
     envelope: true,

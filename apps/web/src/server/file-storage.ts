@@ -249,7 +249,6 @@ export async function deleteObject(key: string): Promise<void> {
       { abortSignal: AbortSignal.timeout(S3_DELETE_TIMEOUT_MS) },
     );
   } catch (error) {
-    if (isNotFoundS3Error(error)) return;
     throw mapStorageError("deleteObject", error);
   }
 }

@@ -14,6 +14,7 @@ import { HIRAHR_PERMISSIONS } from "@hirahr/contracts";
 import type { Tx } from "@hirahr/db";
 import { config } from "./config";
 import { getMachineCoreClient } from "./core";
+import { invalidateDirectoryCache } from "./core-directory";
 import { getDb } from "./db";
 import { invalidatePermissionCache } from "./permissions";
 import { invalidateCompanyCalendarCache } from "./company-calendar";
@@ -119,6 +120,8 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
           },
           new Date(event.occurredAt),
         );
+        // W katalogu Core jest już „Usunięta osoba #1”, bez członkostw w jednostkach
+        invalidateDirectoryCache(event.organizationId);
       },
       "timotime.timesheet.approved": (event, { tx }) => saveApprovedTimesheet(requireTimesheetTx(tx), event),
       "timotime.timesheet.reopened": (event, { tx }) => saveReopenedTimesheet(requireTimesheetTx(tx), event),

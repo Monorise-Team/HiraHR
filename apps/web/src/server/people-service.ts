@@ -44,7 +44,7 @@ import { assertProductAccess, canOrganizationWide, getPermissionSnapshot } from 
 import { flushAbsenceOutbox } from "./absence-events";
 import { flushCoreEmployeeSync, scheduleCoreEmployeeSync } from "./core-employee-sync";
 import { recordEmploymentChanges } from "./employment-events";
-import { assertPersonNotRemoved } from "./person-removals";
+import { assertPersonWritable, listPersonRemovals } from "./person-removals";
 
 // ── Pomocnicze ──────────────────────────────────────────────────────────────
 
@@ -182,7 +182,7 @@ const contractSelect = {
 
 /**
  * Lista ludzi widocznych dla osoby z `hirahr.employees.read` (zakres firmy albo jednostek), z obecną umową
- * i stanowiskiem z HiraHR. Bez tego uprawnienia `403` (własna kartoteka jest w `GET /people/{id}`).
+ * i stanowiskiem z HiraHR. Z `removed=true` tylko osoby z usuniętymi danymi i zatrzymanymi aktami (K-26). Bez tego uprawnienia `403` (własna kartoteka jest w `GET /people/{id}`).
  */
 export async function listPeople(
   caller: Caller,
@@ -203,11 +203,18 @@ export async function listPeople(
       Number.isSafeInteger((value as { o?: unknown }).o) &&
       (value as { o: number }).o >= 0,
   );
-  const directory = await getOrganizationDirectory(caller.organizationId);
+  const [directory, removals] = await Promise.all([
+    getOrganizationDirectory(caller.organizationId),
+    listPersonRemovals(caller.organizationId),
+  ]);
   const needle = query.search ? normalizeForSearch(query.search) : null;
 
   const visible = [...directory.people.values()]
-    .filter((person) => isVisibleStatus(person.status))
+    .filter((person) =>
+      query.removed
+        ? Boolean(removals.get(person.employeeId))
+        : isVisibleStatus(person.status) && !removals.has(person.employeeId),
+    )
     .filter((person) => {
       const unitIds = directory.unitsByEmployee.get(person.employeeId) ?? [];
       if (!scopeCoversPerson(scope, person.employeeId, unitIds)) return false;
@@ -263,6 +270,7 @@ export async function listPeople(
         unitIds: [...(directory.unitsByEmployee.get(person.employeeId) ?? [])],
         currentContractType: current?.type ?? null,
         currentPosition: current?.position ?? null,
+        removal: removals.get(person.employeeId) ?? null,
       };
     }),
     nextCursor,
@@ -304,7 +312,10 @@ async function buildCard(caller: Caller, context: PersonContext): Promise<Person
       bankAccount: Boolean(profile?.bankAccountEncrypted),
       idDocumentNumber: Boolean(profile?.idDocumentEncrypted),
     },
-    access: context.access,
+    access: context.removal
+      ? { ...context.access, canUpdateProfile: false, canManageContracts: false, canUpdateSensitive: false }
+      : context.access,
+    removal: context.removal,
   };
 }
 
@@ -332,7 +343,7 @@ export async function updatePersonProfile(caller: Caller, employeeId: string, ra
     updatedByAccountId: caller.accountId,
   };
   await withUser(getDb(), caller, async (tx) => {
-    await assertPersonNotRemoved(tx, caller.organizationId, employeeId);
+    await assertPersonWritable(tx, caller.organizationId, employeeId);
     await tx.employeeProfile.upsert({
       where: { organizationId_employeeId: { organizationId: caller.organizationId, employeeId } },
       create: { organizationId: caller.organizationId, employeeId, ...data },
@@ -423,7 +434,7 @@ export async function updateSensitiveData(caller: Caller, employeeId: string, ra
         : encryptField(value, { organizationId: caller.organizationId, recordId: employeeId, field });
   }
   await withUser(getDb(), caller, async (tx) => {
-    await assertPersonNotRemoved(tx, caller.organizationId, employeeId);
+    await assertPersonWritable(tx, caller.organizationId, employeeId);
     await tx.employeeProfile.upsert({
       where: { organizationId_employeeId: { organizationId: caller.organizationId, employeeId } },
       create: { organizationId: caller.organizationId, employeeId, ...data, updatedByAccountId: caller.accountId },
@@ -528,7 +539,7 @@ export async function createContract(caller: Caller, employeeId: string, raw: un
       })
     : null;
   const row = await withUser(getDb(), caller, async (tx) => {
-    await assertPersonNotRemoved(tx, caller.organizationId, employeeId);
+    await assertPersonWritable(tx, caller.organizationId, employeeId);
     await assertActivePosition(tx, input.positionId);
     const created = await tx.employmentContract.create({
       data: {
@@ -614,7 +625,7 @@ export async function updateContract(caller: Caller, contractId: string, raw: un
           });
 
   const row = await withUser(getDb(), caller, async (tx) => {
-    await assertPersonNotRemoved(tx, caller.organizationId, contract.employeeId);
+    await assertPersonWritable(tx, caller.organizationId, contract.employeeId);
     if (input.positionId !== undefined) await assertActivePosition(tx, input.positionId);
     const updated = await tx.employmentContract.update({
       where: { id: contract.id },
@@ -646,7 +657,7 @@ export async function deleteContract(caller: Caller, contractId: string): Promis
   // Usunięcie umowy z wynagrodzeniem kasuje daną wrażliwą, więc wymaga tego samego co jej zmiana
   assertSalaryAllowed(context, contract.salaryEncrypted !== null);
   await withUser(getDb(), caller, async (tx) => {
-    await assertPersonNotRemoved(tx, caller.organizationId, contract.employeeId);
+    await assertPersonWritable(tx, caller.organizationId, contract.employeeId);
     await tx.employmentContract.delete({ where: { id: contract.id } });
     if (contract.salaryEncrypted) await appendAccessLog(tx, caller, contract.employeeId, "UPDATE", ["salary"]);
     await scheduleCoreEmployeeSync(tx, caller.organizationId, contract.employeeId);
