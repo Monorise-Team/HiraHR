@@ -137,8 +137,10 @@ describe("obsługa zdarzeń dla usuniętych osób", () => {
       data: { requestId, accountId: null },
     });
     await consumer.handle({ ...foreign, sequence: "1" });
-    expect(executedSql).toHaveLength(0);
+    const personSqlAfterForeign = executedSql.filter((sql) => !sql.includes("pg_advisory_xact_lock_shared"));
+    expect(personSqlAfterForeign).toHaveLength(0);
 
+    executedSql.length = 0;
     const valid = organizationEmployeeAnonymized.create({
       id: uuidv7(),
       source: "core",
@@ -149,9 +151,11 @@ describe("obsługa zdarzeń dla usuniętych osób", () => {
       data: { requestId, accountId: null },
     });
     await consumer.handle({ ...valid, sequence: "2" });
-    expect(executedSql).toHaveLength(2);
-    expect(executedSql[0]).toContain("pg_advisory_xact_lock(");
-    expect(executedSql[1]).toContain('INSERT INTO "public"."person_removals"');
+    // Najpierw blokada współdzielona firmy (skipRemovedCompanies), potem blokada i wpis usunięcia osoby
+    expect(executedSql).toHaveLength(3);
+    expect(executedSql[0]).toContain("pg_advisory_xact_lock_shared(");
+    expect(executedSql[1]).toContain("pg_advisory_xact_lock(");
+    expect(executedSql[2]).toContain('INSERT INTO "public"."person_removals"');
   });
 
   it("timesheet-events pomija po cichu osobę PURGED, a zapisuje miesiąc dla RETAINED", async () => {

@@ -2,6 +2,7 @@ import "server-only";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   NoSuchKey,
   PutObjectCommand,
   S3Client,
@@ -23,6 +24,9 @@ export const S3_MAX_ATTEMPTS = 2;
 
 /** Limit czasu best-effort usuwania obiektu S3/MinIO w ms. */
 export const S3_DELETE_TIMEOUT_MS = 5_000;
+
+/** Maksymalna liczba równoczesnych usunięć obiektów przy czyszczeniu prefiksu firmy. */
+const DELETE_PREFIX_CONCURRENCY = 10;
 
 export interface RawS3ConfigInput {
   readonly endpoint: string;
@@ -172,6 +176,13 @@ function isNotFoundS3Error(error: unknown): boolean {
   return false;
 }
 
+function isMissingObjectS3Error(error: unknown): boolean {
+  if (error instanceof NoSuchKey) return true;
+  if (!error || typeof error !== "object") return false;
+  const record = error as { name?: unknown; Code?: unknown };
+  return record.name === "NoSuchKey" || record.Code === "NoSuchKey";
+}
+
 function isAbortError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const name = (error as { name?: unknown }).name;
@@ -237,18 +248,81 @@ export async function getObject(key: string, options?: { readonly abortSignal?: 
   }
 }
 
-/** Usuwa obiekt z magazynu S3 pod wskazanym kluczem (z krótkim limitem czasu dla operacji best-effort). */
-export async function deleteObject(key: string): Promise<void> {
+/** Usuwa obiekt z magazynu S3 pod wskazanym kluczem; brak obiektu (`NoSuchKey`) traktuje jak sukces. */
+export async function deleteObject(key: string, options?: { readonly abortSignal?: AbortSignal }): Promise<void> {
+  options?.abortSignal?.throwIfAborted();
   try {
     const { client, bucket } = getS3ClientAndBucket();
+    const timeoutSignal = AbortSignal.timeout(S3_DELETE_TIMEOUT_MS);
+    const abortSignal = options?.abortSignal ? AbortSignal.any([options.abortSignal, timeoutSignal]) : timeoutSignal;
     await client.send(
       new DeleteObjectCommand({
         Bucket: bucket,
         Key: key,
       }),
-      { abortSignal: AbortSignal.timeout(S3_DELETE_TIMEOUT_MS) },
+      { abortSignal },
     );
   } catch (error) {
+    if (options?.abortSignal?.aborted) {
+      options.abortSignal.throwIfAborted();
+    }
+    if (isMissingObjectS3Error(error)) return;
     throw mapStorageError("deleteObject", error);
   }
+}
+
+/**
+ * Usuwa wszystkie obiekty z podanym prefiksem (także osierocone), idąc stronami `ListObjectsV2`.
+ * Równolegle usuwa najwyżej 10 obiektów; brak obiektu to sukces, a inny błąd przerywa operację.
+ */
+export async function deleteObjectsByPrefix(prefix: string, signal?: AbortSignal): Promise<void> {
+  if (!prefix || prefix.trim() !== prefix || !prefix.endsWith("/") || prefix.replaceAll("/", "").length === 0) {
+    throw new Error("Nieprawidłowy prefiks magazynu plików");
+  }
+  signal?.throwIfAborted();
+  let continuationToken: string | undefined;
+  do {
+    signal?.throwIfAborted();
+    let page;
+    try {
+      const { client, bucket } = getS3ClientAndBucket();
+      page = await client.send(
+        new ListObjectsV2Command({
+          Bucket: bucket,
+          Prefix: prefix,
+          ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
+        }),
+        signal ? { abortSignal: signal } : undefined,
+      );
+    } catch (error) {
+      if (signal?.aborted) signal.throwIfAborted();
+      throw mapStorageError("deleteObjectsByPrefix", error);
+    }
+    const keys = (page.Contents ?? [])
+      .map((item) => item.Key)
+      .filter((key): key is string => typeof key === "string" && key.length > 0 && key.startsWith(prefix));
+    if (keys.length > 0) {
+      let nextIndex = 0;
+      let firstError: unknown = null;
+      const workers = Array.from({ length: Math.min(DELETE_PREFIX_CONCURRENCY, keys.length) }, async () => {
+        while (firstError === null && !signal?.aborted) {
+          const key = keys[nextIndex++];
+          if (key === undefined) return;
+          try {
+            await deleteObject(key, signal ? { abortSignal: signal } : undefined);
+          } catch (error) {
+            if (firstError === null) firstError = error;
+          }
+        }
+      });
+      await Promise.all(workers);
+      signal?.throwIfAborted();
+      if (firstError !== null) throw firstError;
+    }
+    continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+    // Ucięta lista bez znacznika następnej strony: lepiej ponowić, niż potwierdzić usunięcie części plików
+    if (page.IsTruncated && !continuationToken) {
+      throw mapStorageError("deleteObjectsByPrefix", new Error("Brak znacznika następnej strony"));
+    }
+  } while (continuationToken);
 }

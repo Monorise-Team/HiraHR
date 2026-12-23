@@ -5,7 +5,10 @@ import {
   createEventFeedPoller,
   defineEventCatalog,
   type EventConsumer,
+  type EventEnvelope,
   type EventFeedPoller,
+  type EventHandler,
+  type EventHandlers,
   type FeedPage,
   timotimeEvents,
 } from "@monorise-team/events";
@@ -18,6 +21,7 @@ import { invalidateDirectoryCache } from "./core-directory";
 import { getDb } from "./db";
 import { invalidatePermissionCache } from "./permissions";
 import { invalidateCompanyCalendarCache } from "./company-calendar";
+import { shouldSkipCompany, wakeDataDeletions } from "./data-deletions";
 import { wakeDataExports } from "./data-exports";
 import { removePersonInTx } from "./person-removals";
 import { saveApprovedTimesheet, saveReopenedTimesheet, type TimesheetEventTx } from "./timesheet-events";
@@ -28,6 +32,8 @@ const DEFAULT_FEED_LIMIT = 100;
 
 /** Zdarzenia Core oraz zatwierdzone miesiące czasu pracy z TimoTime (K-11, ADR-0122). */
 const HIRAHR_FEED_CATALOG = defineEventCatalog([...coreEvents.definitions, ...timotimeEvents.definitions]);
+
+type HiraHREventHandlers = EventHandlers<typeof HIRAHR_FEED_CATALOG.definitions, EventFeedTx>;
 
 /** Minimalny podzbiór klienta transakcji potrzebny odbiorcy zdarzeń (ułatwia wstrzyknięcie atrapy w testach). */
 export interface EventFeedTx {
@@ -69,12 +75,28 @@ export interface CreateCoreEventPollerOptions {
   onError?: (error: unknown) => void;
 }
 
+/** Spóźnione zdarzenie nie może odtworzyć danych firmy, które usunięto po końcu umowy (K-26, ADR-0120). */
+function skipRemovedCompanies(handlers: HiraHREventHandlers): HiraHREventHandlers {
+  const guarded = Object.entries(handlers).map(([type, handler]) => {
+    const run = handler as EventHandler<EventEnvelope, EventFeedTx>;
+    const guardedRun: typeof run = async (event, context) => {
+      if (await shouldSkipCompany(context.tx, event.organizationId)) return;
+      await run(event, context);
+    };
+    return [type, guardedRun];
+  });
+  return Object.fromEntries(guarded) as HiraHREventHandlers;
+}
+
 /**
  * Tworzy idempotentnego odbiorcę zdarzeń z MonoriseCore (`@monorise-team/events`).
  * Zapisuje przetworzone identyfikatory w `processed_events`, a po zdarzeniu zmiany uprawnień
  * natychmiast unieważnia pamięć podręczną migawek uprawnień dla firmy i konta. Zatwierdzone i ponownie otwarte
  * miesiące czasu pracy z TimoTime zapisuje w `employee_timesheets` w tej samej transakcji (`timesheet-events.ts`).
- * Zdarzenie `organization.data_export.requested` tylko budzi pętlę eksportu danych firmy (`data-exports.ts`).
+ * Zdarzenia `organization.data_export.requested` i `organization.data_deletion.requested` tylko budzą pętlę, która
+ * odbiera zlecenie z Core.
+ *
+ * Zdarzenia firmy, której dane usunięto po końcu umowy, są pomijane (`skipRemovedCompanies`).
  */
 export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
   return createEventConsumer<EventFeedTx, typeof HIRAHR_FEED_CATALOG.definitions>({
@@ -94,7 +116,7 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
         });
       },
     },
-    handlers: {
+    handlers: skipRemovedCompanies({
       // Kalendarz dni wolnych firmy się zmienił (ADR-0107): następne liczenie urlopu pobierze go z Core
       "organization.calendar.updated": async (event) => {
         if (event.organizationId) {
@@ -108,6 +130,7 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
         });
       },
       "organization.data_export.requested": async () => wakeDataExports(),
+      "organization.data_deletion.requested": async () => wakeDataDeletions(),
       "organization.employee.anonymized": async (event, { tx }) => {
         if (!event.organizationId || event.source !== "core" || event.resourceType !== "employee") return;
         if (!tx.$executeRaw || !tx.$queryRaw) {
@@ -128,7 +151,7 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
       },
       "timotime.timesheet.approved": (event, { tx }) => saveApprovedTimesheet(requireTimesheetTx(tx), event),
       "timotime.timesheet.reopened": (event, { tx }) => saveReopenedTimesheet(requireTimesheetTx(tx), event),
-    },
+    }),
   });
 }
 

@@ -68,6 +68,7 @@ export const ModelName = {
   DocumentOrganization: 'DocumentOrganization',
   PersonRemoval: 'PersonRemoval',
   PersonRemovalFile: 'PersonRemovalFile',
+  CompanyRemoval: 'CompanyRemoval',
   OutboxEvent: 'OutboxEvent'
 } as const
 
@@ -332,6 +333,15 @@ export const PersonRemovalFileScalarFieldEnum = {
 } as const
 
 export type PersonRemovalFileScalarFieldEnum = (typeof PersonRemovalFileScalarFieldEnum)[keyof typeof PersonRemovalFileScalarFieldEnum]
+
+
+export const CompanyRemovalScalarFieldEnum = {
+  organizationId: 'organizationId',
+  requestId: 'requestId',
+  createdAt: 'createdAt'
+} as const
+
+export type CompanyRemovalScalarFieldEnum = (typeof CompanyRemovalScalarFieldEnum)[keyof typeof CompanyRemovalScalarFieldEnum]
 
 
 export const OutboxEventScalarFieldEnum = {

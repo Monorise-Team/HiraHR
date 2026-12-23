@@ -76,6 +76,10 @@ Migracja zakłada tabelę `public.employment_announcements`, która przechowuje 
 
 Migracja zakłada dwie tabele bez RLS (same identyfikatory i daty): `public.person_removals` (zlecenia z Core z unikalną parą `(organization_id, employee_id)`, bez `DELETE`) oraz `public.person_removal_files` (kolejka kluczy S3 do usunięcia, klucz obcy `request_id` do `person_removals`). Rola `hira_hr_app` dostaje `DELETE` na `employee_profiles`, `leave_entitlements`, `leave_requests`, `employee_timesheets`, `sensitive_access_log` i `document_access_log`, ograniczony restrykcyjnymi politykami do funkcji `is_person_purge` (wymaga zlecenia bez `retained_until` i pustego `app.account_id`). Wyzwalacze `<table>_person_removal_guard` na `employee_profiles`, `employment_contracts`, `leave_entitlements`, `leave_requests` i `employee_documents` blokują zmiany i dopisywanie po zleceniu, a w transakcji usuwania pozwalają wyłącznie wyczyścić wyznaczone kolumny do `NULL`. Szczegóły: [person-removals.md](person-removals.md).
 
+## Tabela integracji K-26: usuwanie danych firmy (`20261224090000_company_removals`)
+
+Migracja zakłada tabelę `public.company_removals` bez RLS (znacznik z `organization_id`, `request_id` i `created_at`, tylko `SELECT` i `INSERT`), funkcję `is_company_removal(uuid)` oraz polityki trybu usuwania na wszystkich tabelach z RLS (odczyt i usuwanie jednej oznaczonej firmy, blokada `INSERT` i `UPDATE` w tym trybie). Nadaje też `DELETE` na `positions` i `outbox_events` (zablokowany poza trybem usuwania polityką `company_removal_delete_only`) oraz na `person_removals` (chroniony wyzwalaczem `person_removals_delete_guard`). Istniejące restrykcyjne polityki `DELETE` i funkcja `guard_removed_person_record` dopuszczają usuwanie w trybie usuwania firmy bez zmiany zachowania poza tym trybem. Szczegóły: [data-deletions.md](data-deletions.md).
+
 ## Funkcje pomocnicze RLS i `withUser`
 
 Migracja początkowa definiuje dwie stabilne funkcje SQL odczytujące zmienne lokalne transakcji:

@@ -618,7 +618,7 @@ describe("RLS i ograniczenia tabeli outboxu zdarzeń (integracja K-05, ADR-0045,
   const annaEmployee = uuidv7();
   const celinaEmployee = uuidv7();
 
-  it("tabela outbox_events ma włączone i wymuszone RLS oraz nie pozwala na DELETE", async () => {
+  it("tabela outbox_events ma włączone i wymuszone RLS, a prawo DELETE ogranicza tryb usuwania firmy", async () => {
     const rows = await db.$queryRaw<{ relname: string; relrowsecurity: boolean; relforcerowsecurity: boolean }[]>`
       SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
       WHERE relnamespace = 'public'::regnamespace AND relname = ANY(${[...OUTBOX_TABLES]})
@@ -636,7 +636,7 @@ describe("RLS i ograniczenia tabeli outboxu zdarzeń (integracja K-05, ADR-0045,
       FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname = ANY(${[...OUTBOX_TABLES]})
     `;
     expect(privileges).toEqual([
-      { table: "outbox_events", canSelect: true, canInsert: true, canUpdate: true, canDelete: false },
+      { table: "outbox_events", canSelect: true, canInsert: true, canUpdate: true, canDelete: true },
     ]);
   });
 
@@ -725,6 +725,14 @@ describe("RLS i ograniczenia tabeli outboxu zdarzeń (integracja K-05, ADR-0045,
         data: { publishedAt },
       }),
     );
+
+    // Poza trybem usuwania firmy (K-26) ani osoba, ani proces wysyłający nie usuną zdarzenia z outboxu
+    expect(await withUser(db, anna, (tx) => tx.outboxEvent.deleteMany({ where: { id: acmeEventId } }))).toEqual({
+      count: 0,
+    });
+    expect(await withOutboxWorker(db, (tx) => tx.outboxEvent.deleteMany({ where: { id: acmeEventId } }))).toEqual({
+      count: 0,
+    });
 
     // Po zakończeniu withOutboxWorker kontekst nie przecieka na połączenie z puli
     expect(await db.outboxEvent.count({ where: { id: { in: [acmeEventId, globexEventId] } } })).toBe(0);

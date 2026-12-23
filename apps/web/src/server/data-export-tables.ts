@@ -58,6 +58,7 @@ export const NOT_EXPORTED_MODELS: Readonly<Record<string, string>> = {
   DocumentOrganization: "lista techniczna firm do przeliczania zużycia miejsca na pliki",
   PersonRemoval: "stan zleceń usunięcia danych, które eksportuje Core",
   PersonRemovalFile: "kolejka techniczna plików do usunięcia z magazynu po usunięciu danych osoby",
+  CompanyRemoval: "znacznik firmy, której dane już usunięto",
   OutboxEvent: "kolejka techniczna zdarzeń wysyłanych do Core",
 };
 
