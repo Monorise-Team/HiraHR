@@ -279,10 +279,14 @@ export async function listPeople(
 
 async function buildCard(caller: Caller, context: PersonContext): Promise<PersonCard> {
   const employeeId = context.person.employeeId;
+  // Operator w trybie wsparcia (ADR-0119) widzi umowy, ale nie prywatne dane osoby, notatki ani czy je wpisano
+  const privateDataHidden = caller.support !== undefined;
   const { profile, contracts } = await withUser(getDb(), caller, async (tx) => ({
-    profile: await tx.employeeProfile.findUnique({
-      where: { organizationId_employeeId: { organizationId: caller.organizationId, employeeId } },
-    }),
+    profile: privateDataHidden
+      ? null
+      : await tx.employeeProfile.findUnique({
+          where: { organizationId_employeeId: { organizationId: caller.organizationId, employeeId } },
+        }),
     contracts: await tx.employmentContract.findMany({
       where: { employeeId },
       orderBy: [{ startDate: "desc" }, { id: "desc" }],
@@ -297,6 +301,7 @@ async function buildCard(caller: Caller, context: PersonContext): Promise<Person
     fullName: context.person.fullName,
     status: context.person.status,
     unitIds: [...context.unitIds],
+    privateDataHidden,
     profile: {
       dateOfBirth: toIsoDate(profile?.dateOfBirth ?? null),
       personalEmail: profile?.personalEmail ?? null,
@@ -306,7 +311,9 @@ async function buildCard(caller: Caller, context: PersonContext): Promise<Person
       emergencyContact: (profile?.emergencyContact as EmergencyContact | null | undefined) ?? null,
       updatedAt: profile?.updatedAt.toISOString() ?? null,
     },
-    contracts: contracts.map((row) => toContractView(row, today)),
+    contracts: contracts.map((row) =>
+      toContractView(privateDataHidden ? { ...row, notes: null, salaryEncrypted: null } : row, today),
+    ),
     sensitive: {
       pesel: Boolean(profile?.peselEncrypted),
       bankAccount: Boolean(profile?.bankAccountEncrypted),

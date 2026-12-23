@@ -1,4 +1,5 @@
 import "server-only";
+import type { Session } from "@monorise-team/auth/next";
 import { paginate, type CoreClient } from "@monorise-team/sdk";
 import { HIRAHR_PERMISSIONS, type Unit } from "@hirahr/contracts";
 import { ApiFailure } from "./api";
@@ -156,6 +157,17 @@ export async function getOrganizationDirectory(
   return promise;
 }
 
+/** Aktywne jednostki z Core. Core API nie przyjmuje tokenu operatora (ADR-0119), więc jemu podaje je katalog produktu. */
+function fetchActiveUnits(caller: Caller, session: Session) {
+  if (caller.support) {
+    return paginate(getMachineCoreClient().listProductDirectoryUnits, {
+      path: { productKey: HIRAHR_PERMISSIONS.product },
+      query: { organizationId: caller.organizationId, status: "ACTIVE", limit: 100 },
+    });
+  }
+  return paginate(createUserCoreClient(session).listUnits, { query: { status: "ACTIVE", limit: 100 } });
+}
+
 /**
  * Jednostki firmy z MonoriseCore (`GET /core/v1/units`) w imieniu zalogowanej osoby; tylko sesja przeglądarki
  * (token Bearer ma odbiorcę HiraHR API, nie Core API). Używane do nazw jednostek w filtrach i na kartach.
@@ -164,11 +176,9 @@ export async function listUnits(caller: Caller): Promise<Unit[]> {
   if (!caller.session) {
     throw new ApiFailure(403, "PERMISSION_DENIED", "Lista jednostek jest dostępna tylko w sesji przeglądarki");
   }
-  const core = createUserCoreClient(caller.session);
   const units: Unit[] = [];
   try {
-    for await (const unit of paginate(core.listUnits, { query: { limit: 100 } })) {
-      if (unit.status !== "ACTIVE") continue;
+    for await (const unit of fetchActiveUnits(caller, caller.session)) {
       units.push({ id: unit.id, name: unit.name, type: unit.type, parentId: unit.parentId });
       if (units.length >= 5_000) break;
     }

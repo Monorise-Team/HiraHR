@@ -9,7 +9,7 @@ import { PeopleView } from "./components/PeopleView";
 import { PersonView } from "./components/PersonView";
 import { SettingsView } from "./components/SettingsView";
 import { TimesheetsView } from "./components/TimesheetsView";
-import { LoadErrorView, LoadingView, NoAccessView, SignedOutView } from "./SignedOutView";
+import { LoadErrorView, LoadingView, NoAccessView, SignedOutView, SupportEndedView } from "./SignedOutView";
 import {
   AUTH_ERROR_MESSAGES,
   SETTINGS_HASHES,
@@ -17,6 +17,7 @@ import {
   parseRouteFromHash,
   parseSettingsSection,
   resolveAccessDenialMessage,
+  supportView,
   type AppView,
   type SettingsSection,
 } from "./app-views";
@@ -55,45 +56,53 @@ function HiraHRContent() {
 
   const [me, setMe] = useState<Me | null>(null);
   const [authState, setAuthState] = useState<"loading" | "signed-out" | "signed-in" | "error">("loading");
+  // Po końcu sesji operator widzi ekran bez logowania: wraca przez MonoriseAdmin, a nie przez zwykłe logowanie (ADR-0119)
+  const [supportSession, setSupportSession] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [units, setUnits] = useState<Unit[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  const applyProfile = useCallback((profile: Me) => {
+    setSupportSession(profile.support !== null);
+    setMe(profile);
+  }, []);
+
+  const endSession = useCallback(() => {
+    setMe(null);
+    setAuthState("signed-out");
+  }, []);
+
   const reload = useCallback(async () => {
     setAuthState("loading");
     setAuthError(null);
     try {
-      const profile = await client.session.me();
-      setMe(profile);
+      applyProfile(await client.session.me());
       setAuthState("signed-in");
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        setMe(null);
-        setAuthState("signed-out");
+        endSession();
         return;
       }
       setAuthError(error instanceof Error ? error.message : "Nie udało się połączyć z serwerem HiraHR.");
       setAuthState("error");
     }
-  }, [client]);
+  }, [client, applyProfile, endSession]);
 
   const handleRefresh = useCallback(async () => {
     setActionError(null);
     try {
-      const profile = await client.session.me();
-      setMe(profile);
+      applyProfile(await client.session.me());
       setRefreshKey((key) => key + 1);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        setMe(null);
-        setAuthState("signed-out");
+        endSession();
         return;
       }
       setActionError(error instanceof Error ? error.message : "Nie udało się odświeżyć danych.");
     }
-  }, [client]);
+  }, [client, applyProfile, endSession]);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,7 +110,7 @@ function HiraHRContent() {
     client.session.me().then(
       (profile) => {
         if (cancelled) return;
-        setMe(profile);
+        applyProfile(profile);
         setAuthState("signed-in");
       },
       (error: unknown) => {
@@ -121,7 +130,28 @@ function HiraHRContent() {
     return () => {
       cancelled = true;
     };
-  }, [client]);
+  }, [client, applyProfile]);
+
+  // Zgoda na dostęp serwisowy może się skończyć w trakcie oglądania. Sprawdzamy to co minutę i po powrocie do okna,
+  // żeby dane firmy zniknęły z ekranu także bez kliknięcia.
+  const isSupport = Boolean(me?.support);
+  useEffect(() => {
+    if (!isSupport) return;
+    const checkSession = () => {
+      client.session.me().catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) endSession();
+      });
+    };
+    const checkWhenVisible = () => {
+      if (document.visibilityState === "visible") checkSession();
+    };
+    const timer = window.setInterval(checkSession, 60_000);
+    document.addEventListener("visibilitychange", checkWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkWhenVisible);
+    };
+  }, [client, endSession, isSupport]);
 
   // Nazwy jednostek do filtrów i kart (best-effort: bez nich widać same identyfikatory)
   useEffect(() => {
@@ -144,13 +174,12 @@ function HiraHRContent() {
     setBusy(true);
     try {
       await client.session.signOut();
-      setMe(null);
       setActionError(null);
-      setAuthState("signed-out");
+      endSession();
     } finally {
       setBusy(false);
     }
-  }, [client]);
+  }, [client, endSession]);
 
   const navigateTo = useCallback((view: AppView) => {
     const nextHash = VIEW_HASHES[view];
@@ -180,7 +209,7 @@ function HiraHRContent() {
   }
 
   if (authState === "signed-out") {
-    return <SignedOutView authError={authError} />;
+    return supportSession ? <SupportEndedView /> : <SignedOutView authError={authError} />;
   }
 
   if (authState === "error" || !me) {
@@ -202,7 +231,7 @@ function HiraHRContent() {
 
   const route = parseRouteFromHash(hash);
   const capabilities = me.capabilities;
-  const activeView = route.view;
+  const activeView = me.support ? supportView(route.view) : route.view;
 
   let content: ReactNode;
   if (activeView === "settings") {
@@ -254,6 +283,7 @@ function HiraHRContent() {
       personName={me.employee.fullName}
       email={me.account.email}
       apps={me.apps}
+      support={me.support}
       capabilities={capabilities}
       view={activeView}
       busy={busy}

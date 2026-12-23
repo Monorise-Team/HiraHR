@@ -74,6 +74,11 @@ describe("manifest uprawnień HiraHR", () => {
       if (!mfa.includes(entry.key)) expect(entry).not.toHaveProperty("mfa");
     }
   });
+
+  it("operatorowi w trybie wsparcia (ADR-0119) daje tylko podgląd kartotek", () => {
+    const support = HIRAHR_PERMISSION_MANIFEST.filter((entry) => entry.support === true).map((entry) => entry.key);
+    expect(support).toEqual(["hirahr.employees.read"]);
+  });
 });
 
 describe("gotowe role (szablony) HiraHR", () => {
@@ -131,6 +136,7 @@ describe("schematy kopert API i profilu Me", () => {
       employee: { id: "emp-1", firstName: "Anna", lastName: "Nowak", fullName: "Anna Nowak", jobTitle: null },
       organization: { id: "org-1", name: "Acme" },
       apps: { products: ["hirahr"], portal: false },
+      support: null,
       capabilities: {
         hasProductAccess: true,
         readEmployees: true,

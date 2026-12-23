@@ -58,6 +58,18 @@ export function SignedOutView({ authError }: { authError: string | null }) {
   );
 }
 
+/** Koniec trybu wsparcia (ADR-0119): zgoda minęła, Owner ją odwołał albo operator się wylogował. */
+export function SupportEndedView() {
+  return (
+    <CenteredCardLayout>
+      <h1 className="font-display text-2xl font-semibold">Tryb wsparcia się skończył</h1>
+      <p className="text-sm leading-relaxed text-text-secondary">
+        Dane firmy nie są już dostępne. Jeśli zgoda nadal trwa, otwórz HiraHR ponownie z MonoriseAdmin.
+      </p>
+    </CenteredCardLayout>
+  );
+}
+
 /** Błąd połączenia albo wczytania aplikacji przed wyświetleniem widoku głównego. */
 export function LoadErrorView({ error, onRetry }: { error: string | null; onRetry: () => void }) {
   return (

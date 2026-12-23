@@ -81,6 +81,11 @@ export function parseRouteFromHash(hash: string): AppRoute {
   return { view, employeeId: null, month: TimesheetMonthKey.safeParse(month).success ? month : null };
 }
 
+/** Widok w trybie wsparcia (ADR-0119): operator nie ma profilu, urlopów ani zestawień, więc zaczyna od „Ludzi”. */
+export function supportView(view: AppView): AppView {
+  return view === "person" || view === "settings" ? view : "people";
+}
+
 export const DEFAULT_NO_ACCESS_MESSAGE = "HiraHR nie jest włączony dla Twojego konta. Poproś Ownera firmy o dostęp.";
 
 export const AUTH_ERROR_MESSAGES: Record<string, string> = {

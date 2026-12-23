@@ -9,6 +9,7 @@ import {
   parseViewFromHash,
   resolveAccessDenialMessage,
   sanitizeReturnTo,
+  supportView,
   switchAccountHref,
   timesheetsHash,
   visibleSettingsSections,
@@ -46,6 +47,14 @@ describe("rozpoznawanie widoku z fragmentu adresu (hash)", () => {
     expect(parseViewFromHash(" #WYGLAD ")).toBe("settings");
     expect(parseViewFromHash("#stanowiska")).toBe("settings");
     expect(parseViewFromHash("#ustawieniax")).toBe("profile");
+  });
+});
+
+describe("widoki w trybie wsparcia (ADR-0119)", () => {
+  it("prowadzi widoki osobiste i zestawienie do Ludzi, a kartę osoby i Ustawienia zostawia", () => {
+    expect((["profile", "leave", "timesheets", "people"] as const).map(supportView)).toEqual(Array(4).fill("people"));
+    expect(supportView("person")).toBe("person");
+    expect(supportView("settings")).toBe("settings");
   });
 });
 

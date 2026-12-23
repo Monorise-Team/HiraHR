@@ -17,7 +17,7 @@ export interface AuditEntryInput {
   readonly resourceType: string;
   readonly resourceId: string;
   readonly actorAccountId: string;
-  /** Tylko okres, rodzaj pliku i liczby: bez nazwisk, godzin i danych wrażliwych. */
+  /** Tylko okres, rodzaj pliku, liczby, nazwa widoku i identyfikatory: bez nazwisk, godzin i danych wrażliwych. */
   readonly metadata: Readonly<Record<string, string | number | boolean | null>>;
 }
 

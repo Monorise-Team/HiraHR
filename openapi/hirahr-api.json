@@ -1568,7 +1568,7 @@
         ],
         "operationId": "getMe",
         "summary": "Zalogowana osoba, firma i możliwości w HiraHR",
-        "description": "Zwraca profil osoby i firmy oraz pole `apps` (`products`, `portal` dla przełącznika aplikacji, ADR-0118) pobrane z MonoriseCore (`GET /core/v1/me`), a także pole `capabilities` wyliczone z migawki uprawnień produktu `hirahr`. Dostępne wyłącznie przez sesję BFF przeglądarki (ciasteczko); wywołania z tokenem Bearer otrzymują `403 PERMISSION_DENIED`, bo profil osoby i firmy pobierają bezpośrednio z Core API.",
+        "description": "Zwraca profil osoby i firmy oraz pole `apps` (`products`, `portal` dla przełącznika aplikacji, ADR-0118) pobrane z MonoriseCore (`GET /core/v1/me`), a także pole `capabilities` wyliczone z migawki uprawnień produktu `hirahr`. Dostępne wyłącznie przez sesję BFF przeglądarki (ciasteczko); wywołania z tokenem Bearer otrzymują `403 PERMISSION_DENIED`, bo profil osoby i firmy pobierają bezpośrednio z Core API. W trybie wsparcia (ADR-0119) pole `support` ma termin końca dostępu, a `account.email` jest puste.",
         "security": [
           {
             "sessionCookie": []
@@ -1871,7 +1871,7 @@
         ],
         "operationId": "getPerson",
         "summary": "Karta osoby",
-        "description": "Dane z Core, kartoteka, umowy (bez wynagrodzeń) i informacja, które dane wrażliwe są wpisane. Sama osoba widzi zawsze swoją kartę; inni potrzebują `hirahr.employees.read` obejmującego osobę, w przeciwnym razie `404`. Pole `removal` ma osoba, której dane usunięto w Core: jej akta można tylko przeglądać do `retainedUntil`.",
+        "description": "Dane z Core, kartoteka, umowy (bez wynagrodzeń) i informacja, które dane wrażliwe są wpisane. Sama osoba widzi zawsze swoją kartę; inni potrzebują `hirahr.employees.read` obejmującego osobę, w przeciwnym razie `404`. Pole `removal` ma osoba, której dane usunięto w Core: jej akta można tylko przeglądać do `retainedUntil`. W trybie wsparcia (ADR-0119) `privateDataHidden` to `true`, a prywatne dane i notatki umów są puste.",
         "security": [
           {
             "bearerAuth": []
@@ -6069,7 +6069,10 @@
                 "type": "string"
               },
               "email": {
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -6140,6 +6143,26 @@
               "portal"
             ]
           },
+          "support": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "expiresAt"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "capabilities": {
             "$ref": "#/components/schemas/Capabilities"
           }
@@ -6149,6 +6172,7 @@
           "employee",
           "organization",
           "apps",
+          "support",
           "capabilities"
         ]
       },
@@ -6226,6 +6250,9 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
+          "privateDataHidden": {
+            "type": "boolean"
+          },
           "profile": {
             "$ref": "#/components/schemas/EmployeeProfile"
           },
@@ -6272,6 +6299,7 @@
           "fullName",
           "status",
           "unitIds",
+          "privateDataHidden",
           "profile",
           "contracts",
           "sensitive",
