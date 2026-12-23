@@ -63,7 +63,7 @@ export function getUsageCoreClient(): CoreClient {
   });
 }
 
-/** Osobny token z samym `core:data_requests.write` do potwierdzania usunięcia danych osób (ADR-0120). */
+/** Osobny token z samym `core:data_requests.write` do zleceń usunięcia danych i eksportu firmy (ADR-0120). */
 const dataRequestsTokenProvider = createMachineTokenProvider({
   getConfig: () => ({
     coreAuthUrl: config.coreAuthUrl,
@@ -75,8 +75,9 @@ const dataRequestsTokenProvider = createMachineTokenProvider({
 });
 
 /**
- * Klient Core do potwierdzania usunięcia danych osób (ADR-0120). Zakres `core:data_requests.write` ma osobny token,
- * więc jego brak w Core nie odbiera HiraHR pozostałych uprawnień. Zlecenia ponawia `createPersonRemovals`.
+ * Klient Core do potwierdzania usunięcia danych osób i eksportu danych firmy (ADR-0120). Zakres
+ * `core:data_requests.write` ma osobny token, więc jego brak w Core nie odbiera HiraHR pozostałych uprawnień.
+ * Zlecenia ponawiają `createPersonRemovals` i `createDataExports`.
  */
 export function getDataRequestsCoreClient(): CoreClient {
   return createCoreClient({

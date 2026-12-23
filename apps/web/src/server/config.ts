@@ -53,6 +53,9 @@ export const DEFAULT_STORAGE_USAGE_INTERVAL_MS = 86_400_000;
 /** Co ile domyślnie sprawdzać zlecenia usunięcia danych osób (15 sekund, K-26, ADR-0120). */
 export const DEFAULT_PERSON_REMOVALS_INTERVAL_MS = 15_000;
 
+/** Co ile domyślnie pytać Core o zlecone eksporty danych firmy (5 minut, K-26, ADR-0120); zwykle budzi je zdarzenie. */
+export const DEFAULT_DATA_EXPORTS_INTERVAL_MS = 5 * 60_000;
+
 let documentMaxBytesClampWarned = false;
 
 /** Resetuje jednorazowe ostrzeżenie o obcięciu `HIRAHR_DOCUMENT_MAX_BYTES` (do testów). */
@@ -168,5 +171,9 @@ export const config = {
   /** Co ile sprawdzać zlecenia usunięcia danych osób w ms (K-26, ADR-0120); 0 wyłącza. */
   get personRemovalsIntervalMs() {
     return parseIntervalMs(process.env.HIRAHR_PERSON_REMOVALS_INTERVAL_MS, DEFAULT_PERSON_REMOVALS_INTERVAL_MS);
+  },
+  /** Co ile pytać Core o zlecone eksporty danych firmy w ms (K-26, ADR-0120); `0` wyłącza. */
+  get dataExportsIntervalMs() {
+    return parseIntervalMs(process.env.HIRAHR_DATA_EXPORTS_INTERVAL_MS, DEFAULT_DATA_EXPORTS_INTERVAL_MS);
   },
 };
