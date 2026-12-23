@@ -36,7 +36,8 @@ import { assertOrganizationWidePermission } from "./permissions";
  * Kto co widzi:
  * - miesiące osoby widzi ona sama i osoby z `hirahr.employees.read` w jej zakresie (te same zasady co kartoteka),
  * - rodzaj nieobecności widzi ten, kto widzi wnioski tej osoby, a zwolnienie lekarskie tylko sama osoba i kadry
- *   z `leave.manage` w zakresie całej firmy; inni dostają samą nieobecność,
+ *   z `leave.manage` w zakresie całej firmy; inni, także operator w trybie wsparcia (ADR-0119), dostają samą
+ *   nieobecność,
  * - zestawienie firmy i CSV wymagają `hirahr.timesheets.export` w zakresie całej firmy, a pobranie pliku zostawia
  *   wpis w dzienniku firmy.
  */
@@ -196,7 +197,8 @@ export async function getEmployeeTimesheet(
       where: { employeeId, month },
       select: { ...timesheetSelect, days: true },
     }),
-    leave: await loadApprovedLeave(tx, month, employeeId),
+    // Rodzaj nieobecności to dane o zdrowiu i rodzinie, więc dla operatora nawet ich nie wczytujemy
+    leave: caller.support ? new Map<string, LeavePeriod[]>() : await loadApprovedLeave(tx, month, employeeId),
   }));
   if (!row) throw new ApiFailure(404, "NOT_FOUND", TIMESHEET_NOT_FOUND_MESSAGE);
   return {

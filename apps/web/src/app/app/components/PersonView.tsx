@@ -89,11 +89,17 @@ export function PersonView({
 
       {card.removal ? <Banner tone="neutral" message={formatRemoval(card.removal)} /> : null}
 
-      <ProfileSection client={client} card={card} onChange={setCard} />
+      {card.privateDataHidden ? (
+        <Section title="Dane osobowe">
+          <p className="text-sm text-text-secondary">W trybie wsparcia prywatne dane tej osoby są ukryte.</p>
+        </Section>
+      ) : (
+        <ProfileSection client={client} card={card} onChange={setCard} />
+      )}
       <ContractsSection client={client} card={card} onChanged={load} />
-      <LeaveSection client={client} card={card} isOwnProfile={isOwnProfile} />
+      {card.privateDataHidden ? null : <LeaveSection client={client} card={card} isOwnProfile={isOwnProfile} />}
       <TimesheetsSection client={client} employeeId={card.employeeId} isOwnProfile={isOwnProfile} />
-      <DocumentsSection client={client} card={card} isOwnProfile={isOwnProfile} />
+      {card.privateDataHidden ? null : <DocumentsSection client={client} card={card} isOwnProfile={isOwnProfile} />}
       {card.access.canReadSensitive ? <SensitiveSection client={client} card={card} onChange={setCard} /> : null}
     </div>
   );

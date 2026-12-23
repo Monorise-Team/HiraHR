@@ -122,7 +122,8 @@ export type Capabilities = z.infer<typeof Capabilities>;
 export const Me = z.object({
   account: z.object({
     id: z.string(),
-    email: z.string(),
+    /** `null` w trybie wsparcia: operator nie ma konta w firmie. */
+    email: z.string().nullable(),
   }),
   employee: z.object({
     id: z.string(),
@@ -140,6 +141,8 @@ export const Me = z.object({
     products: z.array(z.string()),
     portal: z.boolean(),
   }),
+  /** Tryb wsparcia (ADR-0119): operator Monorise ogląda dane firmy do końca zgody Ownera. Dla osób z firmy `null`. */
+  support: z.object({ expiresAt: z.iso.datetime() }).nullable(),
   capabilities: Capabilities,
 });
 export type Me = z.infer<typeof Me>;

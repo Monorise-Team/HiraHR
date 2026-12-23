@@ -261,6 +261,8 @@ export const PersonCard = z.object({
   fullName: z.string(),
   status: PersonStatus,
   unitIds: z.array(Uuid),
+  /** Tryb wsparcia (ADR-0119): `profile`, notatki umów i `sensitive` są puste, choć dane mogą być w kartotece. */
+  privateDataHidden: z.boolean(),
   profile: EmployeeProfile,
   contracts: z.array(EmploymentContract),
   sensitive: SensitivePresence,

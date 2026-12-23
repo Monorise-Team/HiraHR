@@ -13,6 +13,7 @@ import {
   SidebarLink,
   SidebarNav,
   SidebarShell,
+  SupportBanner,
   cn,
   useCommandPalette,
   useHotkeys,
@@ -22,7 +23,7 @@ import {
   type CommandPaletteItem,
   type ShortcutHelpCategory,
 } from "@monorise-team/ui";
-import type { Capabilities } from "@hirahr/client";
+import type { Capabilities, Me } from "@hirahr/client";
 import {
   ArrowLeftRight,
   Briefcase,
@@ -40,11 +41,17 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { appSwitchHref } from "./app-links";
 import { VIEW_HASHES, switchAccountHref, type AppView, type SettingsSection } from "./app-views";
 
+/** Polecenia dla osoby z firmy, ukryte w trybie wsparcia (ADR-0119). */
+const PERSONAL_PALETTE_ITEMS: ReadonlySet<string> = new Set(["go-profile", "go-leave", "action-switch-account"]);
+
 export interface HiraHRShellProps {
   organizationName: string;
   personName: string;
-  email: string;
+  /** `null` w trybie wsparcia: operator nie przechodzi do innych aplikacji firmy. */
+  email: string | null;
   apps: AppSwitcherApps;
+  /** Tryb wsparcia (ADR-0119): pasek z terminem, bez widoków osobistych, innych kont i aplikacji. */
+  support: Me["support"];
   capabilities: Capabilities;
   view: AppView;
   busy: boolean;
@@ -66,6 +73,7 @@ export function HiraHRShell({
   personName,
   email,
   apps,
+  support,
   capabilities,
   view,
   busy,
@@ -79,6 +87,7 @@ export function HiraHRShell({
 }: HiraHRShellProps) {
   const palette = useCommandPalette();
   const [helpOpen, setHelpOpen] = useState(false);
+  const isSupport = support !== null;
 
   const handleSwitchAccount = useCallback(() => {
     window.location.assign(switchAccountHref(window.location.pathname, window.location.search, window.location.hash));
@@ -86,14 +95,14 @@ export function HiraHRShell({
 
   const hotkeys = useMemo(
     () => [
-      { shortcut: "g p", handler: () => onNavigate("profile") },
+      { shortcut: "g p", handler: () => onNavigate("profile"), enabled: !isSupport },
       { shortcut: "g l", handler: () => onNavigate("people") },
-      { shortcut: "g u", handler: () => onNavigate("leave") },
+      { shortcut: "g u", handler: () => onNavigate("leave"), enabled: !isSupport },
       ...(capabilities.exportTimesheets ? [{ shortcut: "g c", handler: () => onNavigate("timesheets") }] : []),
       { shortcut: "g o", handler: () => onNavigate("settings") },
       { shortcut: "g w", handler: () => onOpenSettings("appearance") },
     ],
-    [capabilities.exportTimesheets, onNavigate, onOpenSettings],
+    [capabilities.exportTimesheets, isSupport, onNavigate, onOpenSettings],
   );
 
   useHotkeys(hotkeys, { ignoreWhenModalOpen: true });
@@ -200,15 +209,17 @@ export function HiraHRShell({
       },
     ];
 
+    const isAvailable = (item: CommandPaletteItem) => !isSupport || !PERSONAL_PALETTE_ITEMS.has(item.id);
     return [
-      { id: "go", label: "Przejdź do", items: goItems },
-      { id: "actions", label: "Działania", items: actionItems },
+      { id: "go", label: "Przejdź do", items: goItems.filter(isAvailable) },
+      { id: "actions", label: "Działania", items: actionItems.filter(isAvailable) },
     ];
   }, [
     busy,
     capabilities.exportTimesheets,
     capabilities.manageSettings,
     handleSwitchAccount,
+    isSupport,
     onNavigate,
     onOpenSettings,
     onRefresh,
@@ -227,32 +238,41 @@ export function HiraHRShell({
       {
         category: "Przejdź do",
         items: [
-          { label: "Mój profil", shortcut: "g p" },
+          ...(isSupport ? [] : [{ label: "Mój profil", shortcut: "g p" }]),
           { label: "Ludzie", shortcut: "g l" },
-          { label: "Urlopy", shortcut: "g u" },
+          ...(isSupport ? [] : [{ label: "Urlopy", shortcut: "g u" }]),
           ...(capabilities.exportTimesheets ? [{ label: "Czas pracy", shortcut: "g c" }] : []),
           { label: "Ustawienia", shortcut: "g o" },
           { label: "Wygląd", shortcut: "g w" },
         ],
       },
     ],
-    [capabilities.exportTimesheets],
+    [capabilities.exportTimesheets, isSupport],
   );
 
   return (
-    <AppShell>
+    <AppShell titleBar={support ? <SupportBanner expiresAt={support.expiresAt} /> : undefined}>
       <SidebarShell
         aria-label="Nawigacja HiraHR"
-        footer={<SidebarFooter view={view} busy={busy} onSwitchAccount={handleSwitchAccount} onSignOut={onSignOut} />}
+        footer={
+          <SidebarFooter
+            view={view}
+            busy={busy}
+            onSwitchAccount={isSupport ? undefined : handleSwitchAccount}
+            onSignOut={onSignOut}
+          />
+        }
       >
         <SidebarHeader organizationName={organizationName} personName={personName} email={email} apps={apps} />
         <SidebarNav>
-          <SidebarLink
-            href={VIEW_HASHES.profile}
-            icon={<UserRound aria-hidden />}
-            label="Mój profil"
-            active={view === "profile"}
-          />
+          {isSupport ? null : (
+            <SidebarLink
+              href={VIEW_HASHES.profile}
+              icon={<UserRound aria-hidden />}
+              label="Mój profil"
+              active={view === "profile"}
+            />
+          )}
           {capabilities.readEmployees ? (
             <SidebarLink
               href={VIEW_HASHES.people}
@@ -261,12 +281,14 @@ export function HiraHRShell({
               active={view === "people" || view === "person"}
             />
           ) : null}
-          <SidebarLink
-            href={VIEW_HASHES.leave}
-            icon={<CalendarDays aria-hidden />}
-            label="Urlopy"
-            active={view === "leave"}
-          />
+          {isSupport ? null : (
+            <SidebarLink
+              href={VIEW_HASHES.leave}
+              icon={<CalendarDays aria-hidden />}
+              label="Urlopy"
+              active={view === "leave"}
+            />
+          )}
           {capabilities.exportTimesheets ? (
             <SidebarLink
               href={VIEW_HASHES.timesheets}
@@ -305,18 +327,19 @@ function SidebarHeader({
 }: {
   organizationName: string;
   personName: string;
-  email: string;
+  email: string | null;
   apps: AppSwitcherApps;
 }) {
   const { collapsed } = useSidebar();
-  const switcher = (
-    <AppSwitcher
-      apps={apps}
-      current="hirahr"
-      hrefFor={(app) => appSwitchHref(app, email, window.location.origin)}
-      className={collapsed ? undefined : "-my-1.5"}
-    />
-  );
+  const switcher =
+    email === null ? null : (
+      <AppSwitcher
+        apps={apps}
+        current="hirahr"
+        hrefFor={(app) => appSwitchHref(app, email, window.location.origin)}
+        className={collapsed ? undefined : "-my-1.5"}
+      />
+    );
   if (collapsed) {
     return (
       <div className="flex flex-col items-center gap-2 pt-3 pb-2">
@@ -350,7 +373,7 @@ function SidebarFooter({
 }: {
   view: AppView;
   busy: boolean;
-  onSwitchAccount: () => void;
+  onSwitchAccount?: () => void;
   onSignOut: () => void;
 }) {
   const { collapsed } = useSidebar();
@@ -362,12 +385,14 @@ function SidebarFooter({
         label="Ustawienia"
         active={view === "settings"}
       />
-      <SidebarItem
-        icon={<ArrowLeftRight aria-hidden />}
-        label="Przełącz konto"
-        onClick={onSwitchAccount}
-        disabled={busy}
-      />
+      {onSwitchAccount ? (
+        <SidebarItem
+          icon={<ArrowLeftRight aria-hidden />}
+          label="Przełącz konto"
+          onClick={onSwitchAccount}
+          disabled={busy}
+        />
+      ) : null}
       <SidebarItem icon={<LogOut aria-hidden />} label="Wyloguj" onClick={onSignOut} disabled={busy} />
       <SidebarCollapseButton />
     </div>

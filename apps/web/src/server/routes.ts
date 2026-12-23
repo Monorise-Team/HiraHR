@@ -241,7 +241,8 @@ export const ROUTES = {
       "Zwraca profil osoby i firmy oraz pole `apps` (`products`, `portal` dla przełącznika aplikacji, ADR-0118) " +
       "pobrane z MonoriseCore (`GET /core/v1/me`), a także pole `capabilities` wyliczone z migawki uprawnień " +
       "produktu `hirahr`. Dostępne wyłącznie przez sesję BFF przeglądarki (ciasteczko); wywołania z tokenem " +
-      "Bearer otrzymują `403 PERMISSION_DENIED`, bo profil osoby i firmy pobierają bezpośrednio z Core API.",
+      "Bearer otrzymują `403 PERMISSION_DENIED`, bo profil osoby i firmy pobierają bezpośrednio z Core API. " +
+      "W trybie wsparcia (ADR-0119) pole `support` ma termin końca dostępu, a `account.email` jest puste.",
     auth: "session",
     successStatus: 200,
     envelope: true,
@@ -337,7 +338,8 @@ export const ROUTES = {
     description:
       "Dane z Core, kartoteka, umowy (bez wynagrodzeń) i informacja, które dane wrażliwe są wpisane. Sama osoba " +
       "widzi zawsze swoją kartę; inni potrzebują `hirahr.employees.read` obejmującego osobę, w przeciwnym razie `404`. " +
-      "Pole `removal` ma osoba, której dane usunięto w Core: jej akta można tylko przeglądać do `retainedUntil`.",
+      "Pole `removal` ma osoba, której dane usunięto w Core: jej akta można tylko przeglądać do `retainedUntil`. " +
+      "W trybie wsparcia (ADR-0119) `privateDataHidden` to `true`, a prywatne dane i notatki umów są puste.",
     auth: "user",
     successStatus: 200,
     envelope: true,
@@ -1151,3 +1153,17 @@ export const ROUTES = {
 } as const satisfies Record<string, RouteDefinition>;
 
 export const ROUTE_LIST: readonly RouteDefinition[] = Object.values(ROUTES);
+
+/**
+ * Trasy dla operatora w trybie wsparcia (ADR-0119). To lista dozwolonych, a nie całe `ROUTE_LIST`: HiraHR ma dane
+ * o zdrowiu, wynagrodzenia i akta osobowe, więc nowa trasa nie może się dla niego otworzyć przez przeoczenie.
+ */
+export const SUPPORT_ROUTES: readonly RouteDefinition[] = [
+  ROUTES.getMe,
+  ROUTES.listPeople,
+  ROUTES.getPerson,
+  ROUTES.listEmployeeTimesheets,
+  ROUTES.getEmployeeTimesheet,
+  ROUTES.listPositions,
+  ROUTES.listUnits,
+];

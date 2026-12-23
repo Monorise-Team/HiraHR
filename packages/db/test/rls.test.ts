@@ -73,6 +73,19 @@ describe("RLS i uprawnienia roli aplikacji hira_hr_app (etap 0)", () => {
     expect(outside).toEqual([{ organizationId: null, accountId: null }]);
   });
 
+  it("withUser z `readOnly` (tryb wsparcia, ADR-0119) czyta, ale niczego nie zapisze", async () => {
+    const operator: Actor = { organizationId: acme, accountId: uuidv7(), readOnly: true };
+    const data = { id: uuidv7(), organizationId: acme, name: "Wsparcie" };
+    await expect(withUser(db, operator, (tx) => tx.position.count())).resolves.toBeGreaterThanOrEqual(0);
+    await expect(withUser(db, operator, (tx) => tx.position.create({ data }))).rejects.toThrow(/read-only transaction/);
+    await expect(
+      withUser(db, operator, async (tx) => {
+        await tx.$executeRaw`SET TRANSACTION READ WRITE`;
+        return tx.position.create({ data });
+      }),
+    ).rejects.toThrow();
+  });
+
   it("odrzuca niepoprawny UUID w withUser przed wysłaniem zapytania do bazy", async () => {
     await expect(
       withUser(db, { organizationId: "nie-uuid", accountId: anna.accountId }, async () => true),

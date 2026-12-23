@@ -5,9 +5,15 @@ import { definePermissions, type PermissionKeyOf } from "@monorise-team/permissi
  * Manifest i gotowe role są rejestrowane w MonoriseCore poleceniem `pnpm permissions:register`.
  * Zakres (`ORGANIZATION` albo jednostki Core) ogranicza, czyje kartoteki, wnioski i dokumenty widać.
  * `sensitive.*` (ADR-0033, ADR-0104) i `timesheets.export` (ADR-0122) HiraHR uznaje wyłącznie w zakresie całej firmy.
+ *
+ * `support: true` dostaje operator Monorise, gdy Owner zgodzi się na dostęp serwisowy (ADR-0119): tylko odczyt,
+ * w zakresie całej firmy. Prywatnych danych osoby, urlopów i dokumentów operator nie widzi.
  */
 export const HIRAHR_PERMISSIONS = definePermissions("hirahr", {
-  "employees.read": "Podgląd kartotek pracowników w dostępnych jednostkach, bez danych wrażliwych",
+  "employees.read": {
+    description: "Podgląd kartotek pracowników w dostępnych jednostkach, bez danych wrażliwych",
+    support: true,
+  },
   "employees.update": "Edycja kartotek, umów i stanowisk pracowników w dostępnych jednostkach",
   "sensitive.read": {
     description: "Podgląd danych wrażliwych (PESEL, rachunek, wynagrodzenie); tylko w zakresie całej firmy",
