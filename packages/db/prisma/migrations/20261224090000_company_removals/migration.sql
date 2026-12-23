@@ -28,7 +28,9 @@ CREATE FUNCTION "public"."is_company_removal"("target_organization_id" uuid) RET
         SELECT 1 FROM "public"."company_removals" r WHERE r."organization_id" = "target_organization_id"
       ), false) $$;
 
--- Ustawienie transakcji jest sprawdzane pierwsze, bo jest tanie: w zwykłych zapytaniach funkcja się nie wykonuje.
+-- Każda polityka zaczyna się od warunku firmy, tak jak `organization_isolation`. Dzięki temu baza wyciąga go przed OR
+-- i dalej używa indeksów po "organization_id". Bez tego zwykły odczyt przeglądałby wiersze wszystkich firm.
+-- Ustawienie transakcji jest sprawdzane przed funkcją, bo jest tanie: w zwykłych zapytaniach funkcja się nie wykonuje.
 -- Polityki restrykcyjne scope/no_insert/no_update sprawiają, że w trybie usuwania firmy polityki organization_isolation
 -- (FOR ALL) i system_insert/system_update nie pozwalają czytać bez znacznika ani nic dodać czy zmienić.
 DO $$
@@ -51,11 +53,13 @@ BEGIN
   ] LOOP
     EXECUTE format(
       'CREATE POLICY company_removal_select ON "public".%I FOR SELECT
-         USING (current_setting(''app.company_removal'', true) = ''on''
+         USING ("organization_id" = "public"."current_organization_id"()
+           AND current_setting(''app.company_removal'', true) = ''on''
            AND "public"."is_company_removal"("organization_id"))', "name");
     EXECUTE format(
       'CREATE POLICY company_removal_delete ON "public".%I FOR DELETE
-         USING (current_setting(''app.company_removal'', true) = ''on''
+         USING ("organization_id" = "public"."current_organization_id"()
+           AND current_setting(''app.company_removal'', true) = ''on''
            AND "public"."is_company_removal"("organization_id"))', "name");
     EXECUTE format(
       'CREATE POLICY company_removal_scope_select ON "public".%I AS RESTRICTIVE FOR SELECT
