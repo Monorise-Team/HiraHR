@@ -327,7 +327,7 @@ export async function writeCompanyTables(writer: ExportWriter, ctx: TableExportC
   await writer.addTable<DecryptedProfileRow>({
     name: "dane-pracownikow",
     description:
-      "Kartoteki pracowników z danymi kontaktowymi i wrażliwymi (PESEL, rachunek bankowy, dokument tożsamości). Plik zawiera dane wrażliwe, przechowuj go bezpiecznie.",
+      "Kartoteki pracowników z danymi kontaktowymi i wrażliwymi (PESEL, rachunek bankowy, dokument tożsamości). Plik zawiera dane wrażliwe, przechowuj go bezpiecznie. W Excelu wczytaj PESEL i numer rachunku jako tekst, inaczej Excel skróci te numery.",
     columns: [
       { key: "employee", label: "Osoba", value: ({ row }) => people.byEmployee.get(row.employeeId) },
       { key: "employeeId", label: "Identyfikator osoby", value: ({ row }) => row.employeeId },
