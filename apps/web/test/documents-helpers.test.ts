@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { DeleteObjectCommand, ListObjectsV2Command, NoSuchKey, S3Client } from "@aws-sdk/client-s3";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DOCUMENT_CATEGORY_LABELS,
   formatFileSize,
@@ -12,6 +13,7 @@ import {
 import {
   buildContentDisposition,
   buildDocumentStorageKey,
+  buildOrganizationDocumentsPrefix,
   computeSha256Hex,
   computeStorageUsage,
   detectDocumentContentType,
@@ -25,7 +27,7 @@ import {
 } from "@/server/document-helpers";
 import { computeRetention, documentRecordId } from "@/server/documents-service";
 import { decryptBytesWith, encryptBytesWith, generateKeyEntry, parseKeyring } from "@/server/field-encryption";
-import { resolveS3RuntimeConfig } from "@/server/file-storage";
+import { deleteObjectsByPrefix, resetFileStorageClient, resolveS3RuntimeConfig } from "@/server/file-storage";
 
 const fileContext = { organizationId: "org-1", recordId: "doc-1", field: "file" };
 
@@ -171,8 +173,14 @@ describe("rozpoznawanie typu pliku, nazwy i nagłówki HTTP", () => {
       "default-src 'none'; sandbox; frame-ancestors 'none'",
     );
 
+    const prefix = buildOrganizationDocumentsPrefix("org-1");
+    expect(prefix).toBe("documents/org-1/");
+    expect(() => buildOrganizationDocumentsPrefix("")).toThrow();
+    expect(() => buildOrganizationDocumentsPrefix("   ")).toThrow();
+    expect(() => buildOrganizationDocumentsPrefix("org-1/other")).toThrow();
+
     const key = buildDocumentStorageKey({ organizationId: "org-1", employeeId: "emp-1", documentId: "doc-1" });
-    expect(key).toBe("documents/org-1/emp-1/doc-1");
+    expect(key).toBe(`${prefix}emp-1/doc-1`);
     expect(computeSha256Hex(Buffer.from("abc"))).toMatch(/^[0-9a-f]{64}$/);
   });
 
@@ -420,5 +428,100 @@ describe("wiązanie szyfrogramu pliku z osobą i dokumentem", () => {
     const encrypted = encryptBytesWith(keyring, Buffer.from("akta"), anna);
     expect(Buffer.from(decryptBytesWith(keyring, encrypted.data, anna)).toString()).toBe("akta");
     expect(() => decryptBytesWith(keyring, encrypted.data, piotr)).toThrow();
+  });
+});
+
+describe("deleteObjectsByPrefix", () => {
+  beforeEach(() => {
+    resetFileStorageClient();
+    vi.stubEnv("HIRAHR_S3_BUCKET", "test-bucket");
+    vi.stubEnv("HIRAHR_S3_REGION", "eu-central-1");
+    vi.stubEnv("HIRAHR_S3_ENDPOINT", "http://127.0.0.1:9038");
+    vi.stubEnv("HIRAHR_S3_FORCE_PATH_STYLE", "true");
+    vi.stubEnv("HIRAHR_S3_ACCESS_KEY_ID", "test-key");
+    vi.stubEnv("HIRAHR_S3_SECRET_ACCESS_KEY", "test-secret");
+  });
+
+  afterEach(() => {
+    resetFileStorageClient();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it("przechodzi dwie strony ListObjectsV2, ogranicza równoległość do 10 i ignoruje brak obiektu", async () => {
+    const page1Keys = Array.from({ length: 12 }, (_, index) => `documents/org-1/emp-1/doc-${index + 1}`);
+    const page2Keys = ["documents/org-1/emp-2/doc-13", "documents/org-1/emp-2/doc-14"];
+    const deletedKeys: string[] = [];
+    const tokens: Array<string | undefined> = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    vi.spyOn(S3Client.prototype, "send").mockImplementation(async (command: unknown) => {
+      if (command instanceof ListObjectsV2Command) {
+        tokens.push(command.input.ContinuationToken);
+        if (!command.input.ContinuationToken) {
+          return {
+            Contents: page1Keys.map((Key) => ({ Key })),
+            IsTruncated: true,
+            NextContinuationToken: "strona-2",
+          };
+        }
+        return {
+          Contents: page2Keys.map((Key) => ({ Key })),
+          IsTruncated: false,
+        };
+      }
+      if (command instanceof DeleteObjectCommand) {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        inFlight -= 1;
+        const key = command.input.Key ?? "";
+        deletedKeys.push(key);
+        if (key === page1Keys[0]) {
+          throw new NoSuchKey({ message: "Missing", $metadata: { httpStatusCode: 404 } });
+        }
+        return {};
+      }
+      throw new Error("Nieoczekiwana komenda S3");
+    });
+
+    await deleteObjectsByPrefix("documents/org-1/");
+
+    expect(tokens).toEqual([undefined, "strona-2"]);
+    expect(maxInFlight).toBeLessThanOrEqual(10);
+    expect(deletedKeys.sort()).toEqual([...page1Keys, ...page2Keys].sort());
+  });
+
+  it("przerywa operację przy błędzie usuwania i nie wypisuje kluczy obiektów", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const secretKey = "documents/org-1/emp-1/tajny-plik";
+
+    vi.spyOn(S3Client.prototype, "send").mockImplementation(async (command: unknown) => {
+      if (command instanceof ListObjectsV2Command) {
+        return { Contents: [{ Key: secretKey }], IsTruncated: false };
+      }
+      if (command instanceof DeleteObjectCommand) {
+        const error = Object.assign(new Error(`Failure for ${secretKey}`), {
+          name: "InternalError",
+          $metadata: { httpStatusCode: 500 },
+        });
+        throw error;
+      }
+      throw new Error("Nieoczekiwana komenda S3");
+    });
+
+    await expect(deleteObjectsByPrefix("documents/org-1/")).rejects.toMatchObject({ status: 503 });
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0]?.[0]).not.toContain(secretKey);
+    expect(warnSpy.mock.calls[0]?.[0]).not.toContain("tajny-plik");
+  });
+
+  it("odrzuca pusty prefiks lub prefiks bez końcowego ukośnika bez wywołania S3", async () => {
+    const sendSpy = vi.spyOn(S3Client.prototype, "send");
+    for (const invalid of ["", "   ", "/", "//", "documents/org-1", " documents/org-1/"]) {
+      await expect(deleteObjectsByPrefix(invalid)).rejects.toThrow(/prefiks/i);
+    }
+    expect(sendSpy).not.toHaveBeenCalled();
   });
 });

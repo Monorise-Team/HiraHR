@@ -411,6 +411,17 @@ model PersonRemovalFile {
   @@schema("public")
 }
 
+/// Znacznik firmy, której dane usunięto po końcu umowy (K-26, ADR-0120). Pozwala bazie usunąć wiersze firmy i zostaje,
+/// żeby spóźnione zdarzenia niczego nie odtworzyły.
+model CompanyRemoval {
+  organizationId String   @id @map("organization_id") @db.Uuid
+  requestId      String   @map("request_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("company_removals")
+  @@schema("public")
+}
+
 /// Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
 /// Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.
 model OutboxEvent {

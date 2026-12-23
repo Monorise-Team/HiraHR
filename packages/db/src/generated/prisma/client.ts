@@ -136,6 +136,12 @@ export type PersonRemoval = Prisma.PersonRemovalModel
  */
 export type PersonRemovalFile = Prisma.PersonRemovalFileModel
 /**
+ * Model CompanyRemoval
+ * Znacznik firmy, której dane usunięto po końcu umowy (K-26, ADR-0120). Pozwala bazie usunąć wiersze firmy i zostaje,
+ * żeby spóźnione zdarzenia niczego nie odtworzyły.
+ */
+export type CompanyRemoval = Prisma.CompanyRemovalModel
+/**
  * Model OutboxEvent
  * Zdarzenie domenowe HiraHR czekające na publikację do kanału zdarzeń MonoriseCore (`publishProductEvents`).
  * Zapisywane w tej samej transakcji `withUser` co zmiana domenowa; bez kolumn `source` i `traceId`.

@@ -257,13 +257,22 @@ export function computeSha256Hex(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+/** Buduje wspólny prefiks obiektów firmy w magazynie S3 (używany też przy usuwaniu danych firmy). */
+export function buildOrganizationDocumentsPrefix(organizationId: string): string {
+  const trimmed = organizationId.trim();
+  if (!trimmed || trimmed.includes("/")) {
+    throw new Error("Nieprawidłowy identyfikator firmy w prefiksie magazynu");
+  }
+  return `documents/${trimmed}/`;
+}
+
 /** Buduje klucz obiektu w magazynie S3 bez nazwy pliku od użytkownika. */
 export function buildDocumentStorageKey(params: {
   organizationId: string;
   employeeId: string;
   documentId: string;
 }): string {
-  return `documents/${params.organizationId}/${params.employeeId}/${params.documentId}`;
+  return `${buildOrganizationDocumentsPrefix(params.organizationId)}${params.employeeId}/${params.documentId}`;
 }
 
 /** Zwraca ścieżkę API do pobierania zawartości dokumentu. */
