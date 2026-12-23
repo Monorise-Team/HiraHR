@@ -84,9 +84,10 @@ const addPerson = (organization: FakeOrganizationBuilder, firstName: string, las
   return { organizationId: organization.id, accountId, employeeId };
 };
 
-const makeTimesheetDays = (month: string) =>
+/** Dni listopada 2026 (30 dni). */
+const makeTimesheetDays = () =>
   Array.from({ length: 30 }, (_, index) => {
-    const date = `${month}-${String(index + 1).padStart(2, "0")}`;
+    const date = `2026-11-${String(index + 1).padStart(2, "0")}`;
     const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
     const dayOff = weekday === 0 || weekday === 6;
     return {
@@ -129,7 +130,7 @@ async function seedCompany(organization: FakeOrganizationBuilder): Promise<Compa
   });
   const orphanKey = `${buildOrganizationDocumentsPrefix(organizationId)}orphan/${uuidv7()}`;
   const requestId = uuidv7();
-  const days = makeTimesheetDays("2026-11");
+  const days = makeTimesheetDays();
 
   await withUser(db, active, async (tx) => {
     await tx.position.create({
@@ -490,17 +491,17 @@ describe("usunięcie danych firmy", () => {
     });
 
     const consumer = createCoreEventConsumer(getDb());
-    const days = makeTimesheetDays("2026-12");
+    const days = makeTimesheetDays();
     const lateTimesheet = timotimeTimesheetApproved.create({
       organizationId: acme.id,
       source: "timotime",
       resourceType: "timesheet",
-      resourceId: timotimeTimesheetResourceId(acmeSeed.active.employeeId, "2026-12"),
+      resourceId: timotimeTimesheetResourceId(acmeSeed.active.employeeId, "2026-11"),
       resourceVersion: 1,
       occurredAt: at("2026-12-20T10:00:00"),
       data: {
         employeeId: acmeSeed.active.employeeId,
-        month: "2026-12",
+        month: "2026-11",
         revision: 1,
         days,
         totals: timotimeTimesheetTotals(days),
