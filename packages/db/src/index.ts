@@ -76,6 +76,26 @@ export async function withOrganizationSystem<T>(
 }
 
 /**
+ * Eksport danych firmy (K-26, ADR-0120): odczyt wszystkich danych jednej firmy bez osoby. Transakcja jest tylko
+ * do odczytu, a firmę wskazuje Core w odebranym zleceniu.
+ */
+export async function withCompanyExport<T>(
+  db: PrismaClient,
+  organizationId: string,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  const orgId = assertUuid(organizationId, "organizationId");
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+    await tx.$executeRaw`SELECT set_config('app.organization_id', ${orgId}, true),
+                                set_config('app.account_id', '', true),
+                                set_config('app.outbox_worker', '', true),
+                                set_config('app.removed_employee_id', '', true)`;
+    return fn(tx);
+  });
+}
+
+/**
  * Ustawia bieżącą transakcję na usuwanie danych jednej osoby (K-26, ADR-0120). RLS pozwala wtedy wyczyścić wyznaczone
  * pola i usunąć dane bez obowiązku przechowywania, a gdy zlecenie w `person_removals` nie ma terminu przechowywania,
  * także usunąć zatrzymane akta i dzienniki. Bez zlecenia ustawienie nic nie daje.
