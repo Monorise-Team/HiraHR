@@ -381,7 +381,10 @@ async function countRows(
 const removedCompanyRows = (organizationId: string) =>
   countRows(organizationId, (fn) => withCompanyRemoval(getDb(), organizationId, fn));
 
-/** Wiersze firmy Beta widziane w zwykłych kontekstach aplikacji (wszystkie 16 tabel). */
+/**
+ * Wiersze firmy Beta widziane w zwykłych kontekstach aplikacji, bez kolejki plików: opróżniają ją pętle z innych
+ * testów, wspólne dla wszystkich firm.
+ */
 async function betaRows() {
   const db = getDb();
   const orgId = beta.id;
@@ -404,7 +407,6 @@ async function betaRows() {
     docOrgs: await db.documentOrganization.count({ where: { organizationId: orgId } }),
     sessions: await db.session.count({ where: { organizationId: orgId } }),
     removals: await db.personRemoval.count({ where: { organizationId: orgId } }),
-    removalFiles: await db.personRemovalFile.count({ where: { organizationId: orgId } }),
   };
 }
 
