@@ -18,6 +18,7 @@ import { invalidateDirectoryCache } from "./core-directory";
 import { getDb } from "./db";
 import { invalidatePermissionCache } from "./permissions";
 import { invalidateCompanyCalendarCache } from "./company-calendar";
+import { wakeDataExports } from "./data-exports";
 import { removePersonInTx } from "./person-removals";
 import { saveApprovedTimesheet, saveReopenedTimesheet, type TimesheetEventTx } from "./timesheet-events";
 
@@ -73,6 +74,7 @@ export interface CreateCoreEventPollerOptions {
  * Zapisuje przetworzone identyfikatory w `processed_events`, a po zdarzeniu zmiany uprawnień
  * natychmiast unieważnia pamięć podręczną migawek uprawnień dla firmy i konta. Zatwierdzone i ponownie otwarte
  * miesiące czasu pracy z TimoTime zapisuje w `employee_timesheets` w tej samej transakcji (`timesheet-events.ts`).
+ * Zdarzenie `organization.data_export.requested` tylko budzi pętlę eksportu danych firmy (`data-exports.ts`).
  */
 export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
   return createEventConsumer<EventFeedTx, typeof HIRAHR_FEED_CATALOG.definitions>({
@@ -105,6 +107,7 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
           accountId: event.resourceId,
         });
       },
+      "organization.data_export.requested": async () => wakeDataExports(),
       "organization.employee.anonymized": async (event, { tx }) => {
         if (!event.organizationId || event.source !== "core" || event.resourceType !== "employee") return;
         if (!tx.$executeRaw || !tx.$queryRaw) {
