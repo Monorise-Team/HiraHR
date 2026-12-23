@@ -46,6 +46,7 @@ import {
   createPersonRemovalStore,
   PERSON_REMOVED_MESSAGE,
 } from "@/server/person-removals";
+import { onlyCompanies } from "./own-companies-db";
 
 const FAKE_CORE_URL = "http://core.person-removals.test";
 const CLIENT = { clientId: "hirahr-web", clientSecret: "sekret-klienta-tylko-do-testow" };
@@ -414,6 +415,7 @@ async function removeInCore(person: Person) {
 
 const removals = (now: string) =>
   createHiraHRPersonRemovals({
+    db: onlyCompanies(() => [acme.id]),
     now: () => at(now).getTime(),
     store: {
       deleteFile: async (storageKey) => {

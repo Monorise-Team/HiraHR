@@ -35,6 +35,7 @@ import { documentRecordId } from "@/server/documents-service";
 import { createCoreEventConsumer } from "@/server/event-feed";
 import { encryptBytes, encryptField, generateKeyEntry } from "@/server/field-encryption";
 import { createHiraHRPersonRemovals } from "@/server/person-removals";
+import { onlyCompanies } from "./own-companies-db";
 
 const FAKE_CORE_URL = "http://core.data-exports-db.test";
 const CLIENT = { clientId: "hirahr-web", clientSecret: "sekret-klienta-tylko-do-testow" };
@@ -108,7 +109,7 @@ async function seedPersonRecords(
       data: {
         id: positionId,
         organizationId: person.organizationId,
-        name: `${prefix}Księgowa ${positionId.slice(0, 6)}`,
+        name: `${prefix}Księgowa ${positionId.slice(-6)}`,
         description: `${prefix}Opis`,
       },
     });
@@ -344,6 +345,7 @@ describe("eksport danych firmy (PostgreSQL)", () => {
       }
     }
     await createHiraHRPersonRemovals({
+      db: onlyCompanies(() => [acme.id, beta.id]),
       now: () => at("2050-01-01T10:00:00").getTime(),
       store: { deleteFile: async () => {}, onStorageChanged: () => {} },
     }).runOnce();
