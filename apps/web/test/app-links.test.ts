@@ -1,24 +1,6 @@
 import { MONORISE_APP_URLS } from "@monorise-team/config/apps";
 import { describe, expect, it } from "vitest";
-import { appEnvironment, appSwitchHref } from "@/app/app/app-links";
-
-describe("appEnvironment", () => {
-  it("rozpoznaje środowisko lokalne", () => {
-    expect(appEnvironment("http://hirahr.localhost:3600")).toBe("local");
-    expect(appEnvironment("http://localhost:3600")).toBe("local");
-    expect(appEnvironment("http://127.0.0.1:3600")).toBe("local");
-  });
-
-  it("rozpoznaje środowisko produkcyjne po adresie z konfiguracji", () => {
-    expect(appEnvironment(MONORISE_APP_URLS.production.hirahr)).toBe("production");
-  });
-
-  it("zwraca null dla podglądu i nieprawidłowego originu", () => {
-    expect(appEnvironment("https://hirahr-preview-123.vercel.app")).toBeNull();
-    expect(appEnvironment("")).toBeNull();
-    expect(appEnvironment("not-a-url")).toBeNull();
-  });
-});
+import { appSwitchHref } from "@/app/app/app-links";
 
 describe("appSwitchHref", () => {
   it("buduje link przez /api/auth/sign-in z returnTo=/ i login_hint w środowisku lokalnym", () => {
@@ -39,6 +21,11 @@ describe("appSwitchHref", () => {
     expect(url.pathname).toBe("/api/auth/sign-in");
     expect(url.searchParams.get("returnTo")).toBe("/");
     expect(url.searchParams.get("login_hint")).toBe("anna@acme.test");
+  });
+
+  it("na serwerze testowym prowadzi do aplikacji testowych", () => {
+    const href = appSwitchHref("portal", "anna@acme.test", MONORISE_APP_URLS.staging.hirahr);
+    expect(new URL(href!).origin).toBe(MONORISE_APP_URLS.staging.portal);
   });
 
   it("nie zwraca linku w podglądzie ani dla nieprawidłowego originu", () => {

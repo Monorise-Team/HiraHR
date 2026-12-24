@@ -77,7 +77,7 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
   - `capabilitiesFromSnapshot` wylicza `Capabilities` dla `GET /api/v1/me`.
   - **Dane wrażliwe tylko w zakresie całej firmy (ADR-0104):** `canOrganizationWide` i `assertOrganizationWidePermission` uznają `hirahr.sensitive.*` i `hirahr.timesheets.export` (ADR-0122) wyłącznie przy zakresie `ORGANIZATION`; przypisanie ograniczone do jednostek nie daje dostępu (Core nie ma takiego ograniczenia, pilnuje go HiraHR). Lista takich uprawnień: `HIRAHR_ORGANIZATION_ONLY_PERMISSIONS`.
 - **Kanał zdarzeń Core (`src/server/event-feed.ts` i `src/instrumentation.ts`, ADR-0100):**
-  - W środowisku Node.js `register()` uruchamia `startCoreEventPolling()`, gdy `HIRAHR_EVENT_FEED_INTERVAL_MS > 0` (domyślnie `5000` w `development`, `0` poza nim).
+  - W środowisku Node.js `register()` uruchamia `startCoreEventPolling()`, gdy `HIRAHR_EVENT_FEED_INTERVAL_MS > 0` (domyślnie `5000`, `0` wyłącza).
   - Po odebraniu `organization.permissions.changed` natychmiast wywołuje `invalidatePermissionCache({ organizationId, accountId })`.
   - Ograniczenie: pamięć podręczna uprawnień działa w pamięci pojedynczego procesu; przed skalowaniem na wiele instancji potrzebna będzie wspólna pamięć podręczna albo kursor na instancję.
   - Zatwierdzone miesiące czasu pracy z TimoTime: [timesheets.md](timesheets.md).
