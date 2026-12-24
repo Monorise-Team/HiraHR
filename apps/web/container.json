@@ -1,0 +1,19 @@
+{
+  "env": {
+    "HIRAHR_APP_URL": "https://app.smoke.test",
+    "HIRAHR_API_URL": "https://api.smoke.test",
+    "HIRAHR_OAUTH_CLIENT_ID": "hirahr-web",
+    "HIRAHR_OAUTH_CLIENT_SECRET": "{clientSecret}",
+    "HIRAHR_SESSION_SECRET": "{random}",
+    "HIRAHR_FIELD_ENCRYPTION_KEYS": "smoke1:{random}",
+    "HIRAHR_S3_BUCKET": "smoke"
+  },
+  "page": "/",
+  "health": "/api/v1/health",
+  "product": {
+    "key": "hirahr",
+    "clientId": "hirahr-web",
+    "database": "hira_hr",
+    "read": "/api/v1/people"
+  }
+}

@@ -8,8 +8,21 @@
  */
 export const DEFAULT_APP_HOSTS = ["hirahr.monorise.studio", "hirahr.localhost"];
 
-export function appHosts(env: string | undefined = process.env.HIRAHR_APP_HOSTS): string[] {
-  return (env ? env.split(",") : DEFAULT_APP_HOSTS).map((host) => host.trim().toLowerCase()).filter(Boolean);
+/**
+ * Nazwy, pod którymi działa aplikacja: domyślne i ta z `HIRAHR_APP_URL`.
+ * `HIRAHR_APP_HOSTS` zastępuje całą listę.
+ */
+export function appHosts(
+  env: string | undefined = process.env.HIRAHR_APP_HOSTS,
+  appUrl: string | undefined = process.env.HIRAHR_APP_URL,
+): string[] {
+  if (env) {
+    return env
+      .split(",")
+      .map((host) => host.trim().toLowerCase())
+      .filter(Boolean);
+  }
+  return appUrl && URL.canParse(appUrl) ? [...DEFAULT_APP_HOSTS, new URL(appUrl).hostname] : DEFAULT_APP_HOSTS;
 }
 
 /** Nazwa hosta bez portu, małymi literami. */

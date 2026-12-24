@@ -117,14 +117,14 @@ export const config = {
   get coreJwks() {
     return process.env.HIRAHR_CORE_JWKS ?? "";
   },
-  /** Interwał odpytywania kanału zdarzeń Core w ms (0 wyłącza; domyślnie 5000 w development, 0 poza nim). */
+  /** Interwał odpytywania kanału zdarzeń Core w ms (0 wyłącza; domyślnie 5000, a w testach 0). */
   get eventFeedIntervalMs() {
-    const fallback = process.env.NODE_ENV === "development" ? 5000 : 0;
+    const fallback = process.env.NODE_ENV === "test" ? 0 : 5000;
     return parseIntervalMs(process.env.HIRAHR_EVENT_FEED_INTERVAL_MS, fallback);
   },
-  /** Interwał ponawiania wysyłki outboxu zdarzeń do Core w ms (0 wyłącza; domyślnie 5000 w development, 0 poza nim). */
+  /** Interwał ponawiania wysyłki outboxu zdarzeń do Core w ms (0 wyłącza; domyślnie 5000, a w testach 0). */
   get outboxIntervalMs() {
-    const fallback = process.env.NODE_ENV === "development" ? 5000 : 0;
+    const fallback = process.env.NODE_ENV === "test" ? 0 : 5000;
     return parseIntervalMs(process.env.HIRAHR_OUTBOX_INTERVAL_MS, fallback);
   },
 

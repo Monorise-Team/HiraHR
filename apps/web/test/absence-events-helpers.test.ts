@@ -211,14 +211,14 @@ describe("backoff i sanitacja błędów outboxu (computeOutboxBackoffMs, describ
 });
 
 describe("konfiguracja HIRAHR_OUTBOX_INTERVAL_MS i strażnik pollera", () => {
-  it("domyślnie wynosi 5000 w trybie development i 0 w pozostałych środowiskach oraz odrzuca błędne wartości", () => {
+  it("domyślnie wynosi 5000 (także na serwerze), a w testach 0, i odrzuca błędne wartości", () => {
     delete process.env.HIRAHR_OUTBOX_INTERVAL_MS;
 
     vi.stubEnv("NODE_ENV", "development");
     expect(config.outboxIntervalMs).toBe(5000);
 
     vi.stubEnv("NODE_ENV", "production");
-    expect(config.outboxIntervalMs).toBe(0);
+    expect(config.outboxIntervalMs).toBe(5000);
 
     vi.stubEnv("NODE_ENV", "test");
     expect(config.outboxIntervalMs).toBe(0);

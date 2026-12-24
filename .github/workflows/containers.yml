@@ -1,0 +1,24 @@
+name: Containers
+
+# Obraz aplikacji w przeglądarce dla AWS (ADR-0125): wspólny przepis i próba z Monorise-Team/.github, opis tej
+# aplikacji w apps/web/container.json. Nic nie wysyła.
+
+on:
+  pull_request:
+    paths-ignore: ["**/*.md", "apps/mobile/**", "apps/desktop/**"]
+  push:
+    branches: [dev, prod]
+    paths-ignore: ["**/*.md", "apps/mobile/**", "apps/desktop/**"]
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: containers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web
+    uses: Monorise-Team/.github/.github/workflows/containers.yml@main
