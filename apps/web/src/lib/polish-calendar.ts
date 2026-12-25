@@ -28,6 +28,16 @@ function isoWeekday(value: string): 1 | 2 | 3 | 4 | 5 | 6 | 7 {
   return (day === 0 ? 7 : day) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
 }
 
+/** Wymiar pracy z Core, a bez niego (albo przy samych zerach) pełny etat. */
+function effectiveSchedule(schedule: WeeklySchedule | null): WeeklySchedule {
+  return schedule && Object.values(schedule).some((minutes) => (minutes ?? 0) > 0) ? schedule : DEFAULT_WEEKLY_SCHEDULE;
+}
+
+/** Minuty pracy z wymiaru w danym dniu (`RRRR-MM-DD`), bez patrzenia na dni wolne firmy. */
+export function scheduledMinutes(date: string, schedule: WeeklySchedule | null): number {
+  return effectiveSchedule(schedule)[isoWeekday(date)] ?? 0;
+}
+
 export interface WorkingDaysResult {
   /** Liczba dni pracy w okresie (dni z wymiarem pracy > 0, bez świąt). */
   readonly workingDays: number;
@@ -46,8 +56,7 @@ export function countWorkingDays(
   schedule: WeeklySchedule | null,
   daysOff: ReadonlySet<string>,
 ): WorkingDaysResult {
-  const plan =
-    schedule && Object.values(schedule).some((minutes) => (minutes ?? 0) > 0) ? schedule : DEFAULT_WEEKLY_SCHEDULE;
+  const plan = effectiveSchedule(schedule);
   const start = utcDate(from);
   const end = utcDate(to);
   const span = Math.round((end.getTime() - start.getTime()) / 86_400_000);

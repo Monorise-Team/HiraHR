@@ -411,6 +411,11 @@ export const ModelName = {
   CoreEmployeeSync: 'CoreEmployeeSync',
   EmploymentAnnouncement: 'EmploymentAnnouncement',
   EmployeeTimesheet: 'EmployeeTimesheet',
+  LaborCostSettings: 'LaborCostSettings',
+  EmployeeCostUnit: 'EmployeeCostUnit',
+  KivotasksProject: 'KivotasksProject',
+  EmployeeProjectMonth: 'EmployeeProjectMonth',
+  LaborCostPublication: 'LaborCostPublication',
   DocumentOrganization: 'DocumentOrganization',
   PersonRemoval: 'PersonRemoval',
   PersonRemovalFile: 'PersonRemovalFile',
@@ -431,7 +436,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "position" | "employeeProfile" | "employmentContract" | "sensitiveAccessLog" | "leaveEntitlement" | "leaveRequest" | "employeeDocument" | "documentAccessLog" | "coreEmployeeSync" | "employmentAnnouncement" | "employeeTimesheet" | "documentOrganization" | "personRemoval" | "personRemovalFile" | "companyRemoval" | "outboxEvent"
+    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "position" | "employeeProfile" | "employmentContract" | "sensitiveAccessLog" | "leaveEntitlement" | "leaveRequest" | "employeeDocument" | "documentAccessLog" | "coreEmployeeSync" | "employmentAnnouncement" | "employeeTimesheet" | "laborCostSettings" | "employeeCostUnit" | "kivotasksProject" | "employeeProjectMonth" | "laborCostPublication" | "documentOrganization" | "personRemoval" | "personRemovalFile" | "companyRemoval" | "outboxEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1471,6 +1476,376 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    LaborCostSettings: {
+      payload: Prisma.$LaborCostSettingsPayload<ExtArgs>
+      fields: Prisma.LaborCostSettingsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.LaborCostSettingsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostSettingsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.LaborCostSettingsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostSettingsPayload>
+        }
+        findFirst: {
+          args: Prisma.LaborCostSettingsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostSettingsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.LaborCostSettingsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostSettingsPayload>
+        }
+        findMany: {
+          args: Prisma.LaborCostSettingsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostSettingsPayload>[]
+        }
+        create: {
+          args: Prisma.LaborCostSettingsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostSettingsPayload>
+        }
+        createMany: {
+          args: Prisma.LaborCostSettingsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.LaborCostSettingsCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostSettingsPayload>[]
+        }
+        delete: {
+          args: Prisma.LaborCostSettingsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostSettingsPayload>
+        }
+        update: {
+          args: Prisma.LaborCostSettingsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostSettingsPayload>
+        }
+        deleteMany: {
+          args: Prisma.LaborCostSettingsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.LaborCostSettingsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.LaborCostSettingsUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostSettingsPayload>[]
+        }
+        upsert: {
+          args: Prisma.LaborCostSettingsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostSettingsPayload>
+        }
+        aggregate: {
+          args: Prisma.LaborCostSettingsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateLaborCostSettings>
+        }
+        groupBy: {
+          args: Prisma.LaborCostSettingsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LaborCostSettingsGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.LaborCostSettingsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LaborCostSettingsCountAggregateOutputType> | number
+        }
+      }
+    }
+    EmployeeCostUnit: {
+      payload: Prisma.$EmployeeCostUnitPayload<ExtArgs>
+      fields: Prisma.EmployeeCostUnitFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.EmployeeCostUnitFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeCostUnitPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.EmployeeCostUnitFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeCostUnitPayload>
+        }
+        findFirst: {
+          args: Prisma.EmployeeCostUnitFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeCostUnitPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.EmployeeCostUnitFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeCostUnitPayload>
+        }
+        findMany: {
+          args: Prisma.EmployeeCostUnitFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeCostUnitPayload>[]
+        }
+        create: {
+          args: Prisma.EmployeeCostUnitCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeCostUnitPayload>
+        }
+        createMany: {
+          args: Prisma.EmployeeCostUnitCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.EmployeeCostUnitCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeCostUnitPayload>[]
+        }
+        delete: {
+          args: Prisma.EmployeeCostUnitDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeCostUnitPayload>
+        }
+        update: {
+          args: Prisma.EmployeeCostUnitUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeCostUnitPayload>
+        }
+        deleteMany: {
+          args: Prisma.EmployeeCostUnitDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.EmployeeCostUnitUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.EmployeeCostUnitUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeCostUnitPayload>[]
+        }
+        upsert: {
+          args: Prisma.EmployeeCostUnitUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeCostUnitPayload>
+        }
+        aggregate: {
+          args: Prisma.EmployeeCostUnitAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateEmployeeCostUnit>
+        }
+        groupBy: {
+          args: Prisma.EmployeeCostUnitGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EmployeeCostUnitGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.EmployeeCostUnitCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EmployeeCostUnitCountAggregateOutputType> | number
+        }
+      }
+    }
+    KivotasksProject: {
+      payload: Prisma.$KivotasksProjectPayload<ExtArgs>
+      fields: Prisma.KivotasksProjectFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.KivotasksProjectFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KivotasksProjectPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.KivotasksProjectFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KivotasksProjectPayload>
+        }
+        findFirst: {
+          args: Prisma.KivotasksProjectFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KivotasksProjectPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.KivotasksProjectFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KivotasksProjectPayload>
+        }
+        findMany: {
+          args: Prisma.KivotasksProjectFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KivotasksProjectPayload>[]
+        }
+        create: {
+          args: Prisma.KivotasksProjectCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KivotasksProjectPayload>
+        }
+        createMany: {
+          args: Prisma.KivotasksProjectCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.KivotasksProjectCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KivotasksProjectPayload>[]
+        }
+        delete: {
+          args: Prisma.KivotasksProjectDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KivotasksProjectPayload>
+        }
+        update: {
+          args: Prisma.KivotasksProjectUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KivotasksProjectPayload>
+        }
+        deleteMany: {
+          args: Prisma.KivotasksProjectDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.KivotasksProjectUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.KivotasksProjectUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KivotasksProjectPayload>[]
+        }
+        upsert: {
+          args: Prisma.KivotasksProjectUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KivotasksProjectPayload>
+        }
+        aggregate: {
+          args: Prisma.KivotasksProjectAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateKivotasksProject>
+        }
+        groupBy: {
+          args: Prisma.KivotasksProjectGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.KivotasksProjectGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.KivotasksProjectCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.KivotasksProjectCountAggregateOutputType> | number
+        }
+      }
+    }
+    EmployeeProjectMonth: {
+      payload: Prisma.$EmployeeProjectMonthPayload<ExtArgs>
+      fields: Prisma.EmployeeProjectMonthFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.EmployeeProjectMonthFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeProjectMonthPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.EmployeeProjectMonthFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeProjectMonthPayload>
+        }
+        findFirst: {
+          args: Prisma.EmployeeProjectMonthFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeProjectMonthPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.EmployeeProjectMonthFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeProjectMonthPayload>
+        }
+        findMany: {
+          args: Prisma.EmployeeProjectMonthFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeProjectMonthPayload>[]
+        }
+        create: {
+          args: Prisma.EmployeeProjectMonthCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeProjectMonthPayload>
+        }
+        createMany: {
+          args: Prisma.EmployeeProjectMonthCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.EmployeeProjectMonthCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeProjectMonthPayload>[]
+        }
+        delete: {
+          args: Prisma.EmployeeProjectMonthDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeProjectMonthPayload>
+        }
+        update: {
+          args: Prisma.EmployeeProjectMonthUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeProjectMonthPayload>
+        }
+        deleteMany: {
+          args: Prisma.EmployeeProjectMonthDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.EmployeeProjectMonthUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.EmployeeProjectMonthUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeProjectMonthPayload>[]
+        }
+        upsert: {
+          args: Prisma.EmployeeProjectMonthUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EmployeeProjectMonthPayload>
+        }
+        aggregate: {
+          args: Prisma.EmployeeProjectMonthAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateEmployeeProjectMonth>
+        }
+        groupBy: {
+          args: Prisma.EmployeeProjectMonthGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EmployeeProjectMonthGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.EmployeeProjectMonthCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EmployeeProjectMonthCountAggregateOutputType> | number
+        }
+      }
+    }
+    LaborCostPublication: {
+      payload: Prisma.$LaborCostPublicationPayload<ExtArgs>
+      fields: Prisma.LaborCostPublicationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.LaborCostPublicationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostPublicationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.LaborCostPublicationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostPublicationPayload>
+        }
+        findFirst: {
+          args: Prisma.LaborCostPublicationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostPublicationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.LaborCostPublicationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostPublicationPayload>
+        }
+        findMany: {
+          args: Prisma.LaborCostPublicationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostPublicationPayload>[]
+        }
+        create: {
+          args: Prisma.LaborCostPublicationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostPublicationPayload>
+        }
+        createMany: {
+          args: Prisma.LaborCostPublicationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.LaborCostPublicationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostPublicationPayload>[]
+        }
+        delete: {
+          args: Prisma.LaborCostPublicationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostPublicationPayload>
+        }
+        update: {
+          args: Prisma.LaborCostPublicationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostPublicationPayload>
+        }
+        deleteMany: {
+          args: Prisma.LaborCostPublicationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.LaborCostPublicationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.LaborCostPublicationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostPublicationPayload>[]
+        }
+        upsert: {
+          args: Prisma.LaborCostPublicationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LaborCostPublicationPayload>
+        }
+        aggregate: {
+          args: Prisma.LaborCostPublicationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateLaborCostPublication>
+        }
+        groupBy: {
+          args: Prisma.LaborCostPublicationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LaborCostPublicationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.LaborCostPublicationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LaborCostPublicationCountAggregateOutputType> | number
+        }
+      }
+    }
     DocumentOrganization: {
       payload: Prisma.$DocumentOrganizationPayload<ExtArgs>
       fields: Prisma.DocumentOrganizationFieldRefs
@@ -2097,6 +2472,71 @@ export const EmployeeTimesheetScalarFieldEnum = {
 export type EmployeeTimesheetScalarFieldEnum = (typeof EmployeeTimesheetScalarFieldEnum)[keyof typeof EmployeeTimesheetScalarFieldEnum]
 
 
+export const LaborCostSettingsScalarFieldEnum = {
+  organizationId: 'organizationId',
+  employmentSurchargeBp: 'employmentSurchargeBp',
+  mandateSurchargeBp: 'mandateSurchargeBp',
+  specificTaskSurchargeBp: 'specificTaskSurchargeBp',
+  updatedByAccountId: 'updatedByAccountId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type LaborCostSettingsScalarFieldEnum = (typeof LaborCostSettingsScalarFieldEnum)[keyof typeof LaborCostSettingsScalarFieldEnum]
+
+
+export const EmployeeCostUnitScalarFieldEnum = {
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  unitId: 'unitId',
+  updatedByAccountId: 'updatedByAccountId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EmployeeCostUnitScalarFieldEnum = (typeof EmployeeCostUnitScalarFieldEnum)[keyof typeof EmployeeCostUnitScalarFieldEnum]
+
+
+export const KivotasksProjectScalarFieldEnum = {
+  organizationId: 'organizationId',
+  projectId: 'projectId',
+  name: 'name',
+  resourceVersion: 'resourceVersion',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type KivotasksProjectScalarFieldEnum = (typeof KivotasksProjectScalarFieldEnum)[keyof typeof KivotasksProjectScalarFieldEnum]
+
+
+export const EmployeeProjectMonthScalarFieldEnum = {
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  month: 'month',
+  resourceVersion: 'resourceVersion',
+  projects: 'projects',
+  otherMinutes: 'otherMinutes',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EmployeeProjectMonthScalarFieldEnum = (typeof EmployeeProjectMonthScalarFieldEnum)[keyof typeof EmployeeProjectMonthScalarFieldEnum]
+
+
+export const LaborCostPublicationScalarFieldEnum = {
+  organizationId: 'organizationId',
+  month: 'month',
+  revision: 'revision',
+  fingerprint: 'fingerprint',
+  employeeCount: 'employeeCount',
+  missingCount: 'missingCount',
+  publishedAt: 'publishedAt',
+  publishedByAccountId: 'publishedByAccountId'
+} as const
+
+export type LaborCostPublicationScalarFieldEnum = (typeof LaborCostPublicationScalarFieldEnum)[keyof typeof LaborCostPublicationScalarFieldEnum]
+
+
 export const DocumentOrganizationScalarFieldEnum = {
   organizationId: 'organizationId',
   createdAt: 'createdAt'
@@ -2549,6 +2989,11 @@ export type GlobalOmitConfig = {
   coreEmployeeSync?: Prisma.CoreEmployeeSyncOmit
   employmentAnnouncement?: Prisma.EmploymentAnnouncementOmit
   employeeTimesheet?: Prisma.EmployeeTimesheetOmit
+  laborCostSettings?: Prisma.LaborCostSettingsOmit
+  employeeCostUnit?: Prisma.EmployeeCostUnitOmit
+  kivotasksProject?: Prisma.KivotasksProjectOmit
+  employeeProjectMonth?: Prisma.EmployeeProjectMonthOmit
+  laborCostPublication?: Prisma.LaborCostPublicationOmit
   documentOrganization?: Prisma.DocumentOrganizationOmit
   personRemoval?: Prisma.PersonRemovalOmit
   personRemovalFile?: Prisma.PersonRemovalFileOmit

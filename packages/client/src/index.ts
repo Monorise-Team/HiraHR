@@ -17,6 +17,7 @@ import {
   type DocumentCategory,
   type DocumentsSummary,
   type DocumentStorageUsage,
+  type EmployeeCostUnit,
   type EmployeeDocument,
   type EmployeeTimesheet,
   type EmployeeTimesheetDetails,
@@ -24,6 +25,10 @@ import {
   type ErrorCode,
   type HiredEmployee,
   type HireEmployeeInput,
+  type LaborCostMonth,
+  type LaborCostPeople,
+  type LaborCostPublication,
+  type LaborCostSettings,
   type LeaveBalance,
   type LeaveRequest,
   type LeaveStatus,
@@ -189,6 +194,20 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
       /** CSV dla płac; każde pobranie trafia do dziennika firmy. */
       downloadCsv: (month: string, rows: TimesheetExportQuery["rows"] = "SUMMARY") =>
         download(`/timesheets/${segment(month)}/csv?rows=${rows}`, "text/csv, application/json", `${month}.csv`),
+    },
+    laborCosts: {
+      /** Sumy miesiąca od trzech osób, braki i ostatnie przekazanie (`hirahr.labor_costs.manage`). */
+      month: (month: string) => request<LaborCostMonth>("GET", `/labor-costs/${segment(month)}`),
+      /** Koszt pojedynczych osób; każde pobranie trafia do dziennika dostępu do danych wrażliwych. */
+      people: (month: string) => request<LaborCostPeople>("GET", `/labor-costs/${segment(month)}/people`),
+      /** Przekazuje do FynraFinance sumy z ekranu (`sums.fingerprint`). */
+      publish: (month: string, fingerprint: string) =>
+        request<LaborCostPublication>("POST", `/labor-costs/${segment(month)}/publications`, { fingerprint }),
+      settings: () => request<LaborCostSettings>("GET", "/labor-costs/settings"),
+      updateSettings: (input: LaborCostSettings) => request<LaborCostSettings>("PUT", "/labor-costs/settings", input),
+      /** Jednostka, do której trafia koszt osoby z kilku jednostek; `null` wycofuje wybór. */
+      setCostUnit: (employeeId: string, unitId: string | null) =>
+        request<EmployeeCostUnit>("PUT", `/labor-costs/cost-units/${segment(employeeId)}`, { unitId }),
     },
     contracts: {
       update: (contractId: string, input: UpdateContractInput) =>

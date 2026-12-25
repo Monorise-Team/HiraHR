@@ -9,10 +9,15 @@ import {
 } from "@hirahr/contracts";
 import type {
   DocumentAccessLogModel,
+  EmployeeCostUnitModel,
   EmployeeDocumentModel,
   EmployeeProfileModel,
+  EmployeeProjectMonthModel,
   EmployeeTimesheetModel,
   EmploymentContractModel,
+  KivotasksProjectModel,
+  LaborCostPublicationModel,
+  LaborCostSettingsModel,
   LeaveEntitlementModel,
   LeaveRequestModel,
   PositionModel,
@@ -29,6 +34,7 @@ import { ApiFailure } from "./api";
 import { computeSha256Hex, sanitizeDocumentFileName } from "./document-helpers";
 import { documentRecordId } from "./documents-service";
 import { decryptBytesWith, decryptWith, type FieldContext, type FieldKeyring } from "./field-encryption";
+import { StoredProjectMinutes } from "./labor-cost-events";
 import { toIsoDate } from "./people-service";
 
 /**
@@ -46,6 +52,11 @@ export const EXPORTED_MODELS = [
   "EmployeeDocument",
   "DocumentAccessLog",
   "EmployeeTimesheet",
+  "LaborCostSettings",
+  "EmployeeCostUnit",
+  "KivotasksProject",
+  "EmployeeProjectMonth",
+  "LaborCostPublication",
 ] as const;
 
 /** Tabele, których celowo nie ma w eksporcie, z powodem. */
@@ -94,6 +105,9 @@ const DOCUMENT_CATEGORY_FOLDERS: Readonly<Record<DocumentCategory, string>> = {
 };
 
 const StoredTimesheetDays = z.array(EmployeeTimesheetDay.omit({ absenceType: true }));
+
+/** Narzut w punktach bazowych jako procent, np. `2048` to `20.48`. */
+const surchargePercent = (basisPoints: number | null) => (basisPoints === null ? null : basisPoints / 100);
 
 const ARCHIVE_SEGMENT_MAX_LENGTH = 150;
 const PERSON_SLUG_MAX_LENGTH = 60;
@@ -660,6 +674,8 @@ export async function writeCompanyTables(writer: ExportWriter, ctx: TableExportC
     ),
   });
 
+  await writeLaborCostTables(writer, ctx);
+
   await writer.addTable<SensitiveAccessLogModel>({
     name: "dostep-do-danych-wrazliwych",
     description: "Dziennik odczytów i zmian danych wrażliwych (kto, czyje dane, które pola i kiedy)",
@@ -709,6 +725,125 @@ export async function writeCompanyTables(writer: ExportWriter, ctx: TableExportC
       tx.documentAccessLog.findMany({
         where: { organizationId, ...(after && { id: { gt: after.id } }) },
         orderBy: { id: "asc" },
+        take,
+      }),
+    ),
+  });
+}
+
+/**
+ * Koszty pracy (K-19, ADR-0128). Kosztu osoby ani sum tu nie ma, bo HiraHR ich nie zapisuje: przekazane sumy są
+ * w eksporcie FynraFinance.
+ */
+async function writeLaborCostTables(
+  writer: ExportWriter,
+  { organizationId, people, readPages }: TableExportContext,
+): Promise<void> {
+  const accountName = (accountId: string) => people.byAccount.get(accountId);
+  await writer.addTable<LaborCostSettingsModel>({
+    name: "narzuty-pracodawcy",
+    description: "Narzuty pracodawcy w procentach, którymi HiraHR liczy szacunkowy koszt pracy",
+    columns: [
+      { key: "employment", label: "Umowa o pracę (%)", value: (row) => surchargePercent(row.employmentSurchargeBp) },
+      { key: "mandate", label: "Umowa zlecenie (%)", value: (row) => surchargePercent(row.mandateSurchargeBp) },
+      {
+        key: "specificTask",
+        label: "Umowa o dzieło (%)",
+        value: (row) => surchargePercent(row.specificTaskSurchargeBp),
+      },
+      { key: "updatedBy", label: "Kto zmienił", value: (row) => accountName(row.updatedByAccountId) },
+      { key: "updatedAt", label: "Ostatnia zmiana", value: (row) => row.updatedAt },
+    ],
+    rows: readPages<LaborCostSettingsModel>((tx, after) =>
+      after ? Promise.resolve([]) : tx.laborCostSettings.findMany({ where: { organizationId } }),
+    ),
+  });
+
+  await writer.addTable<EmployeeCostUnitModel>({
+    name: "jednostki-kosztow",
+    description: "Jednostka, do której trafia koszt osoby należącej do kilku jednostek",
+    columns: [
+      { key: "employee", label: "Osoba", value: (row) => people.byEmployee.get(row.employeeId) },
+      { key: "employeeId", label: "Identyfikator osoby", value: (row) => row.employeeId },
+      { key: "unitId", label: "Identyfikator jednostki", value: (row) => row.unitId },
+      { key: "updatedBy", label: "Kto wybrał", value: (row) => accountName(row.updatedByAccountId) },
+      { key: "updatedAt", label: "Ostatnia zmiana", value: (row) => row.updatedAt },
+    ],
+    rows: readPages<EmployeeCostUnitModel>((tx, after, take) =>
+      tx.employeeCostUnit.findMany({
+        where: { organizationId, ...(after && { employeeId: { gt: after.employeeId } }) },
+        orderBy: { employeeId: "asc" },
+        take,
+      }),
+    ),
+  });
+
+  await writer.addTable<KivotasksProjectModel>({
+    name: "projekty-kivotasks",
+    description: "Nazwy projektów z KivoTasks używane przy kosztach pracy",
+    columns: [
+      { key: "projectId", label: "Identyfikator projektu", value: (row) => row.projectId },
+      { key: "name", label: "Nazwa", value: (row) => row.name },
+      { key: "updatedAt", label: "Ostatnia zmiana", value: (row) => row.updatedAt },
+    ],
+    rows: readPages<KivotasksProjectModel>((tx, after, take) =>
+      tx.kivotasksProject.findMany({
+        where: { organizationId, ...(after && { projectId: { gt: after.projectId } }) },
+        orderBy: { projectId: "asc" },
+        take,
+      }),
+    ),
+  });
+
+  await writer.addTable<{ row: EmployeeProjectMonthModel; projectId: string | null; minutes: number }>({
+    name: "czas-na-projektach",
+    description: "Minuty osób na projektach KivoTasks w miesiącu; wiersz bez projektu to zadania bez projektu",
+    columns: [
+      { key: "month", label: "Miesiąc", value: ({ row }) => row.month },
+      { key: "employee", label: "Osoba", value: ({ row }) => people.byEmployee.get(row.employeeId) },
+      { key: "employeeId", label: "Identyfikator osoby", value: ({ row }) => row.employeeId },
+      { key: "projectId", label: "Identyfikator projektu", value: ({ projectId }) => projectId },
+      { key: "minutes", label: "Minuty", value: ({ minutes }) => minutes },
+      { key: "updatedAt", label: "Ostatnia zmiana", value: ({ row }) => row.updatedAt },
+    ],
+    rows: mapRows(
+      readPages<EmployeeProjectMonthModel>((tx, after, take) =>
+        tx.employeeProjectMonth.findMany({
+          where: {
+            organizationId,
+            ...(after && {
+              OR: [
+                { employeeId: { gt: after.employeeId } },
+                { employeeId: after.employeeId, month: { gt: after.month } },
+              ],
+            }),
+          },
+          orderBy: [{ employeeId: "asc" }, { month: "asc" }],
+          take,
+        }),
+      ),
+      (row) => [
+        ...StoredProjectMinutes.parse(row.projects).map((project) => ({ row, ...project })),
+        ...(row.otherMinutes > 0 ? [{ row, projectId: null, minutes: row.otherMinutes }] : []),
+      ],
+    ),
+  });
+
+  await writer.addTable<LaborCostPublicationModel>({
+    name: "przekazane-koszty-pracy",
+    description: "Miesiące, których sumy kosztów pracy przekazano do FynraFinance (bez kwot)",
+    columns: [
+      { key: "month", label: "Miesiąc", value: (row) => row.month },
+      { key: "revision", label: "Wersja", value: (row) => row.revision },
+      { key: "employeeCount", label: "Liczba osób z kosztem", value: (row) => row.employeeCount },
+      { key: "missingCount", label: "Liczba osób z brakami", value: (row) => row.missingCount },
+      { key: "publishedBy", label: "Kto przekazał", value: (row) => accountName(row.publishedByAccountId) },
+      { key: "publishedAt", label: "Kiedy", value: (row) => row.publishedAt },
+    ],
+    rows: readPages<LaborCostPublicationModel>((tx, after, take) =>
+      tx.laborCostPublication.findMany({
+        where: { organizationId, ...(after && { month: { gt: after.month } }) },
+        orderBy: { month: "asc" },
         take,
       }),
     ),

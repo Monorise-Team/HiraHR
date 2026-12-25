@@ -219,10 +219,47 @@ async function seedPersonRecords(
         action: "UPLOAD",
       },
     });
+    const { organizationId, employeeId } = person;
+    const updatedByAccountId = actor.accountId;
+    await tx.laborCostSettings.createMany({
+      data: [{ organizationId, employmentSurchargeBp: 2048, updatedByAccountId }],
+      skipDuplicates: true,
+    });
+    await tx.employeeCostUnit.create({ data: { organizationId, employeeId, unitId: uuidv7(), updatedByAccountId } });
+    await tx.laborCostPublication.createMany({
+      data: [
+        {
+          organizationId,
+          month: "2026-11",
+          revision: 2,
+          fingerprint: "a".repeat(64),
+          employeeCount: 3,
+          missingCount: 1,
+          publishedAt: at("2026-12-02T08:00:00"),
+          publishedByAccountId: actor.accountId,
+        },
+      ],
+      skipDuplicates: true,
+    });
   });
 
-  await withOrganizationSystem(db, person.organizationId, (tx) =>
-    tx.employeeTimesheet.create({
+  await withOrganizationSystem(db, person.organizationId, async (tx) => {
+    const { organizationId, employeeId } = person;
+    const projectId = uuidv7();
+    await tx.kivotasksProject.create({
+      data: { organizationId, projectId, name: `${prefix}Portal klienta`, resourceVersion: 1 },
+    });
+    await tx.employeeProjectMonth.create({
+      data: {
+        organizationId,
+        employeeId,
+        month: "2026-11",
+        resourceVersion: 1,
+        projects: [{ projectId, minutes: 600 }],
+        otherMinutes: 30,
+      },
+    });
+    await tx.employeeTimesheet.create({
       data: {
         organizationId: person.organizationId,
         employeeId: person.employeeId,
@@ -244,8 +281,8 @@ async function seedPersonRecords(
         totals: { ...timotimeTimesheetTotals([]) },
         approvedAt: at("2026-12-01T08:00:00"),
       },
-    }),
-  );
+    });
+  });
 
   return { positionId, contractId, docId, storageKey, peselEncrypted, salaryEncrypted };
 }
@@ -397,6 +434,11 @@ describe("eksport danych firmy (PostgreSQL)", () => {
       "dokumenty",
       "ewidencja-czasu",
       "dni-ewidencji-czasu",
+      "narzuty-pracodawcy",
+      "jednostki-kosztow",
+      "projekty-kivotasks",
+      "czas-na-projektach",
+      "przekazane-koszty-pracy",
       "dostep-do-danych-wrazliwych",
       "dostep-do-dokumentow",
     ]);
@@ -423,6 +465,20 @@ describe("eksport danych firmy (PostgreSQL)", () => {
       ]),
     );
     expect(files.map((file) => Buffer.from(file.data))).toEqual([SAMPLE_PDF, SAMPLE_PDF]);
+
+    // Koszty pracy: czas na projektach Jana zniknął razem z jego danymi, a sum ani kosztu osób tu nie ma
+    expect(tables.get("narzuty-pracodawcy")).toMatchObject([
+      { employment: 20.48, mandate: null, updatedBy: "Ewa Kadrowa" },
+    ]);
+    expect(tables.get("jednostki-kosztow")).toMatchObject([{ employee: "Anna Nowak" }]);
+    expect(tables.get("projekty-kivotasks")).toHaveLength(2);
+    expect(tables.get("czas-na-projektach")).toMatchObject([
+      { employee: "Anna Nowak", month: "2026-11", projectId: expect.any(String), minutes: 600 },
+      { employee: "Anna Nowak", month: "2026-11", projectId: null, minutes: 30 },
+    ]);
+    expect(tables.get("przekazane-koszty-pracy")).toMatchObject([
+      { month: "2026-11", revision: 2, employeeCount: 3, missingCount: 1, publishedBy: "Ewa Kadrowa" },
+    ]);
 
     const serialized = JSON.stringify([...tables.values()]);
     expect(serialized).not.toContain("TAJNE_BETA_");

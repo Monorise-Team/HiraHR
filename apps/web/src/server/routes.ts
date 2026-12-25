@@ -18,11 +18,16 @@ import {
   DocumentCategory,
   DocumentsSummary,
   DocumentStorageUsage,
+  EmployeeCostUnit,
   EmployeeDocument,
   EmployeeTimesheet,
   EmployeeTimesheetDetails,
   EmploymentContract,
   Health,
+  LaborCostMonth,
+  LaborCostPeople,
+  LaborCostPublication,
+  LaborCostSettings,
   LeaveBalance,
   LeaveRequest,
   LeaveStatus,
@@ -32,12 +37,15 @@ import {
   HiredEmployee,
   PersonListItem,
   Position,
+  PublishLaborCostsInput,
   SensitiveAccessLogEntry,
   SensitiveData,
   TimesheetMonthKey,
   Unit,
   UpdateContractInput,
+  UpdateCostUnitInput,
   UpdateDocumentInput,
+  UpdateLaborCostSettingsInput,
   UpdateLeaveEntitlementInput,
   UpdatePositionInput,
   UpdateProfileInput,
@@ -50,7 +58,16 @@ import { z } from "zod";
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export type RouteTag =
-  "System" | "Session" | "People" | "Contracts" | "Positions" | "Units" | "Leave" | "Documents" | "Timesheets";
+  | "System"
+  | "Session"
+  | "People"
+  | "Contracts"
+  | "Positions"
+  | "Units"
+  | "Leave"
+  | "Documents"
+  | "Timesheets"
+  | "LaborCosts";
 
 /**
  * Wymagane uwierzytelnienie trasy:
@@ -93,6 +110,12 @@ export const TAGS: readonly TagDefinition[] = [
     description:
       "Ewidencja czasu pracy (K-11, ADR-0122): miesiące zatwierdzone w TimoTime, z rodzajem nieobecności z wniosków " +
       "HiraHR, oraz zestawienie miesiąca firmy dla płac.",
+  },
+  {
+    name: "LaborCosts",
+    description:
+      "Koszty pracy (K-19, ADR-0128): szacunkowy koszt miesiąca w sumach od trzech osób na jednostki i projekty, " +
+      "przekazywany do FynraFinance. Wszystkie trasy wymagają `hirahr.labor_costs.manage` w zakresie całej firmy.",
   },
 ];
 
@@ -953,6 +976,138 @@ export const ROUTES = {
     binaryResponse: { contentTypes: ["text/csv"] },
     responseDescription: "Plik CSV do pobrania (`Content-Disposition: attachment`).",
     errors: { 401: AUTH_401, 403: ACCESS_403, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+
+  // ── Koszty pracy (K-19) ───────────────────────────────────────────────────
+
+  getLaborCostMonth: {
+    method: "GET",
+    path: `${API_PREFIX}/labor-costs/{month}`,
+    operationId: "getLaborCostMonth",
+    tag: "LaborCosts",
+    summary: "Koszty pracy miesiąca w sumach",
+    description:
+      "Sumy dokładnie takie, jakie dostanie FynraFinance: żadna nie obejmuje mniej niż trzech osób, a `sums` to `null`, " +
+      "gdy tyle nie ma w całej firmie. Obok lista osób z brakami, wybór jednostki kosztów osób z kilku jednostek " +
+      "i ostatnie przekazanie. Tylko miesiące, które się skończyły.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [MONTH],
+    dataSchemaName: "LaborCostMonth",
+    dataSchema: LaborCostMonth,
+    responseSchemaName: "LaborCostMonthResponse",
+    responseDescription: "Koszty pracy miesiąca.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  listLaborCostPeople: {
+    method: "GET",
+    path: `${API_PREFIX}/labor-costs/{month}/people`,
+    operationId: "listLaborCostPeople",
+    tag: "LaborCosts",
+    summary: "Koszt pojedynczych osób w miesiącu",
+    description:
+      "Dane wrażliwe: wymaga też `hirahr.sensitive.read` w zakresie całej firmy, a każda pokazana osoba dostaje wpis " +
+      "w dzienniku dostępu do danych wrażliwych. Ten koszt nie opuszcza HiraHR i nie jest zapisywany.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [MONTH],
+    dataSchemaName: "LaborCostPeople",
+    dataSchema: LaborCostPeople,
+    responseSchemaName: "LaborCostPeopleResponse",
+    responseDescription: "Osoby z kosztem miesiąca i podziałem na projekty.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  publishLaborCosts: {
+    method: "POST",
+    path: `${API_PREFIX}/labor-costs/{month}/publications`,
+    operationId: "publishLaborCosts",
+    tag: "LaborCosts",
+    summary: "Przekazanie sum miesiąca do FynraFinance",
+    description:
+      "Wysyła sumy zdarzeniem `hirahr.labor_cost.month_published` skierowanym tylko do FynraFinance. `fingerprint` to " +
+      "skrót sum z ekranu; gdy dane zmieniły się w międzyczasie, odpowiedź to `409`. Zapisuje w dzienniku firmy akcję " +
+      "`hirahr.labor_costs.published` z miesiącem i liczbą osób, bez kwot; bez tego wpisu nic nie wychodzi (`503`). " +
+      "Ponowne przekazanie zastępuje poprzednią wersję.",
+    auth: "user",
+    successStatus: 201,
+    envelope: true,
+    parameters: [MONTH],
+    requestBodySchemaName: "PublishLaborCostsInput",
+    requestBodySchema: PublishLaborCostsInput,
+    dataSchemaName: "LaborCostPublication",
+    dataSchema: LaborCostPublication,
+    responseSchemaName: "LaborCostPublicationResponse",
+    responseDescription: "Przekazana wersja miesiąca.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 409: CONFLICT, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  getLaborCostSettings: {
+    method: "GET",
+    path: `${API_PREFIX}/labor-costs/settings`,
+    operationId: "getLaborCostSettings",
+    tag: "LaborCosts",
+    summary: "Narzuty pracodawcy",
+    description: "Procent osobno dla umowy o pracę, zlecenia i dzieła; `null`, gdy firma go nie wpisała.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [],
+    dataSchemaName: "LaborCostSettings",
+    dataSchema: LaborCostSettings,
+    responseSchemaName: "LaborCostSettingsResponse",
+    responseDescription: "Narzuty pracodawcy.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 500: INTERNAL, 503: INTERNAL },
+  },
+  updateLaborCostSettings: {
+    method: "PUT",
+    path: `${API_PREFIX}/labor-costs/settings`,
+    operationId: "updateLaborCostSettings",
+    tag: "LaborCosts",
+    summary: "Zmiana narzutów pracodawcy",
+    description:
+      "Wymaga też `hirahr.sensitive.read` w zakresie całej firmy, bo z różnicy sum przed zmianą i po niej dałoby się " +
+      "wyliczyć czyjąś pensję.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [],
+    requestBodySchemaName: "UpdateLaborCostSettingsInput",
+    requestBodySchema: UpdateLaborCostSettingsInput,
+    dataSchemaName: "LaborCostSettings",
+    dataSchema: LaborCostSettings,
+    responseSchemaName: "LaborCostSettingsResponse",
+    responseDescription: "Narzuty po zmianie.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+  updateCostUnit: {
+    method: "PUT",
+    path: `${API_PREFIX}/labor-costs/cost-units/{employeeId}`,
+    operationId: "updateCostUnit",
+    tag: "LaborCosts",
+    summary: "Jednostka kosztów osoby",
+    description:
+      "Jedna z jednostek osoby, do której trafia cały jej koszt; `null` wycofuje wybór i koszt wraca do całej firmy. " +
+      "Wymaga też `hirahr.sensitive.read` w zakresie całej firmy, z tego samego powodu co zmiana narzutów.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [EMPLOYEE_ID],
+    requestBodySchemaName: "UpdateCostUnitInput",
+    requestBodySchema: UpdateCostUnitInput,
+    dataSchemaName: "EmployeeCostUnit",
+    dataSchema: EmployeeCostUnit,
+    responseSchemaName: "EmployeeCostUnitResponse",
+    responseDescription: "Wybrana jednostka kosztów.",
+    errors: {
+      401: AUTH_401,
+      403: ACCESS_403,
+      404: NOT_FOUND,
+      409: CONFLICT,
+      422: VALIDATION,
+      500: INTERNAL,
+      503: INTERNAL,
+    },
   },
 
   // ── Akta osobowe i dokumenty (etap 3) ─────────────────────────────────────

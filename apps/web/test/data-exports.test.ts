@@ -186,6 +186,16 @@ function createFakeDb(store: FakeStore): { db: PrismaClient; txLog: FakeTxOption
           findMany: async ({ where, take }: { where: { OR?: Array<Record<string, unknown>> }; take: number }) =>
             filterByCompositeCursor(store.employeeTimesheets, currentOrgId, "month", where, take),
         },
+        // Koszty pracy (K-19) sprawdza test na prawdziwej bazie
+        ...Object.fromEntries(
+          [
+            "laborCostSettings",
+            "employeeCostUnit",
+            "kivotasksProject",
+            "employeeProjectMonth",
+            "laborCostPublication",
+          ].map((model) => [model, { findMany: async () => [] }]),
+        ),
         sensitiveAccessLog: {
           findMany: async ({ where, take }: { where: { id?: { gt?: string } }; take: number }) =>
             filterByStringCursor(store.sensitiveAccessLogs, currentOrgId, "id", where.id?.gt, take),
@@ -554,6 +564,11 @@ describe("eksport danych firmy (testy jednostkowe)", () => {
       "dokumenty",
       "ewidencja-czasu",
       "dni-ewidencji-czasu",
+      "narzuty-pracodawcy",
+      "jednostki-kosztow",
+      "projekty-kivotasks",
+      "czas-na-projektach",
+      "przekazane-koszty-pracy",
       "dostep-do-danych-wrazliwych",
       "dostep-do-dokumentow",
     ]);

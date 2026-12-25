@@ -52,6 +52,11 @@ const RLS_TABLES = [
   "core_employee_sync",
   "employment_announcements",
   "employee_timesheets",
+  "labor_cost_settings",
+  "employee_cost_units",
+  "kivotasks_projects",
+  "employee_project_months",
+  "labor_cost_publications",
 ] as const;
 
 interface Person {
@@ -295,10 +300,39 @@ async function seedCompany(organization: FakeOrganizationBuilder): Promise<Compa
         nextCheckOn: null,
       },
     });
+    const updatedByAccountId = active.accountId;
+    await tx.laborCostSettings.create({ data: { organizationId, employmentSurchargeBp: 2048, updatedByAccountId } });
+    await tx.employeeCostUnit.create({
+      data: { organizationId, employeeId: active.employeeId, unitId: uuidv7(), updatedByAccountId },
+    });
+    await tx.laborCostPublication.create({
+      data: {
+        organizationId,
+        month: "2026-11",
+        revision: 1,
+        fingerprint: "a".repeat(64),
+        employeeCount: 3,
+        missingCount: 0,
+        publishedAt: at("2026-12-02T08:00:00"),
+        publishedByAccountId: active.accountId,
+      },
+    });
   });
 
-  await withOrganizationSystem(db, organizationId, (tx) =>
-    tx.employeeTimesheet.create({
+  await withOrganizationSystem(db, organizationId, async (tx) => {
+    const projectId = uuidv7();
+    await tx.kivotasksProject.create({ data: { organizationId, projectId, name: "Portal", resourceVersion: 1 } });
+    await tx.employeeProjectMonth.create({
+      data: {
+        organizationId,
+        employeeId: active.employeeId,
+        month: "2026-11",
+        resourceVersion: 1,
+        projects: [{ projectId, minutes: 600 }],
+        otherMinutes: 0,
+      },
+    });
+    await tx.employeeTimesheet.create({
       data: {
         organizationId,
         employeeId: removed.employeeId,
@@ -310,8 +344,8 @@ async function seedCompany(organization: FakeOrganizationBuilder): Promise<Compa
         totals: { ...timotimeTimesheetTotals(days) },
         approvedAt: at("2026-12-01T08:00:00"),
       },
-    }),
-  );
+    });
+  });
 
   await db.session.create({
     data: {
@@ -401,6 +435,11 @@ async function betaRows() {
     timesheets: await tx.employeeTimesheet.count(),
     syncs: await tx.coreEmployeeSync.count(),
     announcements: await tx.employmentAnnouncement.count(),
+    laborCostSettings: await tx.laborCostSettings.count(),
+    costUnits: await tx.employeeCostUnit.count(),
+    projects: await tx.kivotasksProject.count(),
+    projectMonths: await tx.employeeProjectMonth.count(),
+    laborCostPublications: await tx.laborCostPublication.count(),
   }));
   return {
     ...domain,

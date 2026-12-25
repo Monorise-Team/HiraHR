@@ -10,6 +10,7 @@ import {
   type EventHandler,
   type EventHandlers,
   type FeedPage,
+  kivotasksEvents,
   timotimeEvents,
 } from "@monorise-team/events";
 import type { CoreClient } from "@monorise-team/sdk";
@@ -23,6 +24,7 @@ import { invalidatePermissionCache } from "./permissions";
 import { invalidateCompanyCalendarCache } from "./company-calendar";
 import { shouldSkipCompany, wakeDataDeletions } from "./data-deletions";
 import { wakeDataExports } from "./data-exports";
+import { saveEmployeeProjectMonth, saveKivotasksProject, type LaborCostEventTx } from "./labor-cost-events";
 import { removePersonInTx } from "./person-removals";
 import { saveApprovedTimesheet, saveReopenedTimesheet, type TimesheetEventTx } from "./timesheet-events";
 
@@ -30,8 +32,12 @@ const CORE_EVENT_CONSUMER_NAME = "hirahr";
 const CORE_FEED_CURSOR_ID = "core";
 const DEFAULT_FEED_LIMIT = 100;
 
-/** Zdarzenia Core oraz zatwierdzone miesiące czasu pracy z TimoTime (K-11, ADR-0122). */
-const HIRAHR_FEED_CATALOG = defineEventCatalog([...coreEvents.definitions, ...timotimeEvents.definitions]);
+/** Zdarzenia Core, miesiące czasu pracy z TimoTime (K-11, ADR-0122) i czas na projektach z KivoTasks (ADR-0128). */
+const HIRAHR_FEED_CATALOG = defineEventCatalog([
+  ...coreEvents.definitions,
+  ...timotimeEvents.definitions,
+  ...kivotasksEvents.definitions,
+]);
 
 type HiraHREventHandlers = EventHandlers<typeof HIRAHR_FEED_CATALOG.definitions, EventFeedTx>;
 
@@ -41,12 +47,12 @@ export interface EventFeedTx {
     findUnique(args: { where: { consumer_eventId: { consumer: string; eventId: string } } }): Promise<unknown | null>;
     create(args: { data: { consumer: string; eventId: string; processedAt: Date } }): Promise<unknown>;
   };
-  /** Zapis miesięcy czasu pracy i usuwanie danych osoby; atrapy w testach zdarzeń Core mogą je pominąć. */
+  /** Zapis danych z innych produktów i usuwanie danych osoby; atrapy w testach zdarzeń Core mogą je pominąć. */
   $executeRaw?: Tx["$executeRaw"];
   $queryRaw?: Tx["$queryRaw"];
 }
 
-function requireTimesheetTx(tx: EventFeedTx): TimesheetEventTx {
+function requireRawTx(tx: EventFeedTx): TimesheetEventTx & LaborCostEventTx {
   if (!tx.$executeRaw) throw new Error("Klient transakcji kanału zdarzeń nie udostępnia $executeRaw");
   return {
     $executeRaw: tx.$executeRaw.bind(tx),
@@ -92,7 +98,8 @@ function skipRemovedCompanies(handlers: HiraHREventHandlers): HiraHREventHandler
  * Tworzy idempotentnego odbiorcę zdarzeń z MonoriseCore (`@monorise-team/events`).
  * Zapisuje przetworzone identyfikatory w `processed_events`, a po zdarzeniu zmiany uprawnień
  * natychmiast unieważnia pamięć podręczną migawek uprawnień dla firmy i konta. Zatwierdzone i ponownie otwarte
- * miesiące czasu pracy z TimoTime zapisuje w `employee_timesheets` w tej samej transakcji (`timesheet-events.ts`).
+ * miesiące czasu pracy z TimoTime zapisuje w `employee_timesheets` w tej samej transakcji (`timesheet-events.ts`),
+ * a projekty i czas osób na projektach z KivoTasks w tabelach kosztów pracy (`labor-cost-events.ts`).
  * Zdarzenia `organization.data_export.requested` i `organization.data_deletion.requested` tylko budzą pętlę, która
  * odbiera zlecenie z Core.
  *
@@ -149,8 +156,10 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
         // W katalogu Core jest już „Usunięta osoba #1”, bez członkostw w jednostkach
         invalidateDirectoryCache(event.organizationId);
       },
-      "timotime.timesheet.approved": (event, { tx }) => saveApprovedTimesheet(requireTimesheetTx(tx), event),
-      "timotime.timesheet.reopened": (event, { tx }) => saveReopenedTimesheet(requireTimesheetTx(tx), event),
+      "timotime.timesheet.approved": (event, { tx }) => saveApprovedTimesheet(requireRawTx(tx), event),
+      "timotime.timesheet.reopened": (event, { tx }) => saveReopenedTimesheet(requireRawTx(tx), event),
+      "kivotasks.project.changed": (event, { tx }) => saveKivotasksProject(requireRawTx(tx), event),
+      "kivotasks.time_log.project_month_changed": (event, { tx }) => saveEmployeeProjectMonth(requireRawTx(tx), event),
     }),
   });
 }

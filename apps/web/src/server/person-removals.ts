@@ -11,9 +11,9 @@ import { reportStorageChange } from "./storage-limit";
 
 /**
  * Usunięcie danych osoby (K-26, ADR-0120). Core zleca usunięcie, a HiraHR od razu usuwa kontakty prywatne, numer
- * konta, numer dokumentu tożsamości, notatki, niezatwierdzone urlopy i dokumenty dodatkowe. Akta osobowe A-E, umowy,
- * zatwierdzone urlopy i miesiące czasu pracy zostają tylko do odczytu do końca okresu przechowywania, potem znikają
- * razem z plikami.
+ * konta, numer dokumentu tożsamości, notatki, niezatwierdzone urlopy, dokumenty dodatkowe i czas na projektach. Akta
+ * osobowe A-E, umowy, zatwierdzone urlopy i miesiące czasu pracy zostają tylko do odczytu do końca okresu
+ * przechowywania, potem znikają razem z plikami.
  */
 
 const RETENTION_YEARS = 10;
@@ -299,6 +299,11 @@ export async function removePersonInTx(tx: RawTx, person: RemovedPerson, now: Da
   await tx.$executeRaw`DELETE FROM "public"."core_employee_sync"
     WHERE "organization_id" = ${organizationId}::uuid AND "employee_id" = ${employeeId}::uuid`;
   await tx.$executeRaw`DELETE FROM "public"."employment_announcements"
+    WHERE "organization_id" = ${organizationId}::uuid AND "employee_id" = ${employeeId}::uuid`;
+  // Koszty pracy (ADR-0128): czas osoby na projektach i wybrana dla niej jednostka kosztów
+  await tx.$executeRaw`DELETE FROM "public"."employee_project_months"
+    WHERE "organization_id" = ${organizationId}::uuid AND "employee_id" = ${employeeId}::uuid`;
+  await tx.$executeRaw`DELETE FROM "public"."employee_cost_units"
     WHERE "organization_id" = ${organizationId}::uuid AND "employee_id" = ${employeeId}::uuid`;
 
   const eventDay = eventDayInPoland(now);

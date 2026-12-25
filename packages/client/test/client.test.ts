@@ -29,6 +29,7 @@ const SAMPLE_ME: Me = {
     manageDocuments: false,
     manageSettings: false,
     exportTimesheets: false,
+    manageLaborCosts: false,
   },
 };
 

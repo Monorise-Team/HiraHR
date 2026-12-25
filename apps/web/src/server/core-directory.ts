@@ -157,15 +157,42 @@ export async function getOrganizationDirectory(
   return promise;
 }
 
+/** Aktywne jednostki firmy z katalogu produktu (token HiraHR, a nie osoby). */
+function fetchDirectoryUnits(organizationId: string) {
+  return paginate(getMachineCoreClient().listProductDirectoryUnits, {
+    path: { productKey: HIRAHR_PERMISSIONS.product },
+    query: { organizationId, status: "ACTIVE", limit: 100 },
+  });
+}
+
 /** Aktywne jednostki z Core. Core API nie przyjmuje tokenu operatora (ADR-0119), więc jemu podaje je katalog produktu. */
 function fetchActiveUnits(caller: Caller, session: Session) {
-  if (caller.support) {
-    return paginate(getMachineCoreClient().listProductDirectoryUnits, {
-      path: { productKey: HIRAHR_PERMISSIONS.product },
-      query: { organizationId: caller.organizationId, status: "ACTIVE", limit: 100 },
-    });
-  }
+  if (caller.support) return fetchDirectoryUnits(caller.organizationId);
   return paginate(createUserCoreClient(session).listUnits, { query: { status: "ACTIVE", limit: 100 } });
+}
+
+/** Zbiera jednostki z kolejnych stron i układa je według nazw. Błąd Core kończy się `503`. */
+async function collectUnits(source: AsyncIterable<Unit>): Promise<Unit[]> {
+  const units: Unit[] = [];
+  try {
+    for await (const unit of source) {
+      units.push({ id: unit.id, name: unit.name, type: unit.type, parentId: unit.parentId });
+      if (units.length >= 5_000) break;
+    }
+  } catch (error) {
+    if (error instanceof ApiFailure) throw error;
+    console.warn(`[hirahr.directory] Nie udało się pobrać jednostek (${error instanceof Error ? error.name : "błąd"})`);
+    throw new ApiFailure(503, "INTERNAL_ERROR", DIRECTORY_UNAVAILABLE_MESSAGE);
+  }
+  return units.sort((a, b) => a.name.localeCompare(b.name, "pl"));
+}
+
+/**
+ * Całe drzewo aktywnych jednostek firmy, niezależnie od tego, które z nich osoba widzi w Core. Tylko dla operacji
+ * z uprawnieniem w zakresie całej firmy, np. kosztów pracy.
+ */
+export function listOrganizationUnits(organizationId: string): Promise<Unit[]> {
+  return collectUnits(fetchDirectoryUnits(organizationId));
 }
 
 /**
@@ -176,16 +203,5 @@ export async function listUnits(caller: Caller): Promise<Unit[]> {
   if (!caller.session) {
     throw new ApiFailure(403, "PERMISSION_DENIED", "Lista jednostek jest dostępna tylko w sesji przeglądarki");
   }
-  const units: Unit[] = [];
-  try {
-    for await (const unit of fetchActiveUnits(caller, caller.session)) {
-      units.push({ id: unit.id, name: unit.name, type: unit.type, parentId: unit.parentId });
-      if (units.length >= 5_000) break;
-    }
-  } catch (error) {
-    if (error instanceof ApiFailure) throw error;
-    console.warn(`[hirahr.directory] Nie udało się pobrać jednostek (${error instanceof Error ? error.name : "błąd"})`);
-    throw new ApiFailure(503, "INTERNAL_ERROR", DIRECTORY_UNAVAILABLE_MESSAGE);
-  }
-  return units.sort((a, b) => a.name.localeCompare(b.name, "pl"));
+  return collectUnits(fetchActiveUnits(caller, caller.session));
 }

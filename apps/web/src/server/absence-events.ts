@@ -4,6 +4,7 @@ import {
   hirahrAbsenceApproved,
   hirahrAbsenceCancelled,
   toOutboxRecord,
+  toPublishableProductEvent,
   type EventEnvelope,
   type OutboxRecord,
   type OutboxRelayFailure,
@@ -302,23 +303,6 @@ function canIsolatePerEvent(error: unknown): boolean {
   return error instanceof CoreApiError && (error.status === 403 || error.status === 409 || error.status === 422);
 }
 
-function toPublishItem(envelope: EventEnvelope) {
-  if (!envelope.organizationId) {
-    throw new Error(`Brak organizationId w kopercie zdarzenia outbox (${envelope.id})`);
-  }
-  return {
-    id: envelope.id,
-    organizationId: envelope.organizationId,
-    type: envelope.type,
-    version: envelope.version,
-    resourceType: envelope.resourceType,
-    resourceId: envelope.resourceId,
-    resourceVersion: envelope.resourceVersion,
-    occurredAt: envelope.occurredAt,
-    data: envelope.data,
-  };
-}
-
 function resourceKey(envelope: Pick<EventEnvelope, "organizationId" | "resourceType" | "resourceId">): string {
   return `${envelope.organizationId ?? ""}:${envelope.resourceType}:${envelope.resourceId}`;
 }
@@ -405,7 +389,7 @@ export function createAbsenceOutboxRunner(options: AbsenceOutboxRunnerOptions = 
     const core = options.core ?? getMachineCoreClient();
     await core.publishProductEvents({
       path: { productKey: ABSENCE_EVENT_SOURCE },
-      body: { events: envelopes.map(toPublishItem) },
+      body: { events: envelopes.map(toPublishableProductEvent) },
       signal: AbortSignal.timeout(timeoutMs),
     });
   }
