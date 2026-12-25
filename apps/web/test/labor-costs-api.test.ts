@@ -377,6 +377,40 @@ describe("koszt miesiąca", () => {
     expect(await reasons()).toContain("Daria NO_APPROVED_MONTH");
   });
 
+  it("po usunięciu danych osoby jej umowa bez daty końca przestaje być kosztem", async () => {
+    await seedExample();
+    const add = (firstName: string) =>
+      acme.addEmployee({ firstName, lastName: "Dawna", products: ["hirahr"], status: "ANONYMIZED" });
+    const removed: [Person, ContractOptions, string][] = [
+      // 10 z 30 dni listopada, wcześniejsze miesiące w całości
+      [add("Zofia"), { salary: { amount: "6000.00" } }, "2026-11-10T09:00:00Z"],
+      [add("Wanda"), { salary: { amount: "9000.00" } }, "2026-10-20T09:00:00Z"],
+      [add("Ula"), { salary: null }, "2026-10-20T09:00:00Z"],
+      [add("Tola"), { salary: { amount: "5000.00" }, startDate: "2026-12-01" }, "2026-10-20T09:00:00Z"],
+    ];
+    for (const [person, contract, createdAt] of removed) {
+      await addContract(person, contract);
+      await getDb().personRemoval.create({
+        data: {
+          requestId: uuidv7(),
+          organizationId: acme.id,
+          employeeId: person.employeeId,
+          createdAt: new Date(createdAt),
+        },
+      });
+    }
+    invalidateDirectoryCache();
+
+    const november = (await monthOf(ewa)).data;
+    expect(november.sums).toMatchObject({ amountMinor: 27_200_00 + 2_000_00, employeeCount: 4 });
+    expect(november.missing).toEqual([]);
+
+    // Wrzesień sprzed usunięcia zostaje bez zmian, razem z brakiem wynagrodzenia Uli
+    const september = (await monthOf(ewa, "2026-09")).data;
+    expect(september.sums).toMatchObject({ amountMinor: 27_200_00 + 15_000_00, employeeCount: 5 });
+    expect(september.missing).toMatchObject([{ reason: "NO_SALARY" }]);
+  });
+
   it("nie pokazuje ani nie przekazuje sum, gdy koszt mają dwie osoby", async () => {
     await addContract(anna, { salary: {} });
     await addContract(jan, { salary: {} });
