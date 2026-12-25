@@ -17,6 +17,7 @@ Przykład: firma Acme usuwa w Core dane Jana, którego umowa skończyła się 30
 | Notatki w umowach, saldach, wnioskach urlopowych (`note`, `decision_note`) i dokumentach                                                           | znikają | już ich nie ma |
 | Wnioski urlopowe w stanie `PENDING`, `REJECTED` i `CANCELLED`                                                                                      | znikają | już ich nie ma |
 | Dokumenty kategorii `OTHER` z plikami i ich wiersze w `document_access_log`                                                                        | znikają | już ich nie ma |
+| Czas osoby na projektach (`employee_project_months`) i jej jednostka kosztów (`employee_cost_units`)                                               | znikają | już ich nie ma |
 | `core_employee_sync`, `employment_announcements` i sesje (`auth.sessions` po `accountId`)                                                          | znikają | już ich nie ma |
 | Umowy, dokumenty A–E z plikami, `date_of_birth`, `home_address`, `pesel_encrypted`                                                                 | zostają | znikają        |
 | Zatwierdzone urlopy, salda, `employee_timesheets`, `sensitive_access_log` i `document_access_log` (A–E)                                            | zostają | znikają        |
