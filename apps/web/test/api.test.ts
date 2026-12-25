@@ -259,6 +259,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
         manageDocuments: false,
         manageSettings: false,
         exportTimesheets: false,
+        manageLaborCosts: false,
       },
     });
 
@@ -286,6 +287,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
       manageDocuments: false,
       manageSettings: true,
       exportTimesheets: false,
+      manageLaborCosts: false,
     });
     expect(fakeCore.calls.permissionSnapshot).toBe(2);
     // Token maszynowy został pobrany raz i użyty ponownie z cache
@@ -318,6 +320,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
       manageDocuments: false,
       manageSettings: false,
       exportTimesheets: false,
+      manageLaborCosts: false,
     });
 
     const blocked = acme.addEmployee({ firstName: "Zablokowana", lastName: "Osoba", products: [] });
@@ -340,6 +343,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
       manageDocuments: false,
       manageSettings: false,
       exportTimesheets: false,
+      manageLaborCosts: false,
     });
   });
 

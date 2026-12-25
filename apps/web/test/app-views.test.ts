@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_NO_ACCESS_MESSAGE,
   SETTINGS_HASHES,
+  laborCostsHash,
   normalizeAppPathname,
   parseRouteFromHash,
   parseSettingsSection,
@@ -29,6 +30,7 @@ const NO_PERMISSIONS: Capabilities = {
   manageDocuments: false,
   manageSettings: false,
   exportTimesheets: false,
+  manageLaborCosts: false,
 };
 
 describe("rozpoznawanie widoku z fragmentu adresu (hash)", () => {
@@ -52,7 +54,8 @@ describe("rozpoznawanie widoku z fragmentu adresu (hash)", () => {
 
 describe("widoki w trybie wsparcia (ADR-0119)", () => {
   it("prowadzi widoki osobiste i zestawienie do Ludzi, a kartę osoby i Ustawienia zostawia", () => {
-    expect((["profile", "leave", "timesheets", "people"] as const).map(supportView)).toEqual(Array(4).fill("people"));
+    const personal = ["profile", "leave", "timesheets", "labor-costs", "people"] as const;
+    expect(personal.map(supportView)).toEqual(personal.map(() => "people"));
     expect(supportView("person")).toBe("person");
     expect(supportView("settings")).toBe("settings");
   });
@@ -68,16 +71,27 @@ describe("zestawienie czasu pracy", () => {
     expect(parseRouteFromHash("#czas-pracy")).toEqual({ view: "timesheets", employeeId: null, month: null });
     expect(parseRouteFromHash("#czas-pracy/2026-13")).toEqual({ view: "timesheets", employeeId: null, month: null });
     expect(parseRouteFromHash("#czas-pracyx").view).toBe("profile");
+    expect(parseRouteFromHash(laborCostsHash("2026-10"))).toEqual({
+      view: "labor-costs",
+      employeeId: null,
+      month: "2026-10",
+    });
+    expect(parseRouteFromHash("#koszty-pracy/2026-13").month).toBeNull();
   });
 });
 
 describe("sekcje Ustawień", () => {
-  const manager = { manageSettings: true };
-  const employee = { manageSettings: false };
+  const manager = { manageSettings: true, manageLaborCosts: false };
+  const employee = { manageSettings: false, manageLaborCosts: false };
 
   it("Stanowiska widzi tylko osoba z uprawnieniem do ustawień, a Wygląd każda", () => {
     expect(visibleSettingsSections(manager)).toEqual(["appearance", "positions"]);
     expect(visibleSettingsSections(employee)).toEqual(["appearance"]);
+    expect(visibleSettingsSections({ manageSettings: true, manageLaborCosts: true })).toEqual([
+      "appearance",
+      "positions",
+      "labor-costs",
+    ]);
   });
 
   it("nowe i stare adresy otwierają właściwą sekcję", () => {
@@ -91,6 +105,7 @@ describe("sekcje Ustawień", () => {
     expect(parseSettingsSection("#ustawienia/nieznana", manager)).toBe("appearance");
     expect(parseSettingsSection("#ustawienia/stanowiska", employee)).toBe("appearance");
     expect(parseSettingsSection("#stanowiska", employee)).toBe("appearance");
+    expect(parseSettingsSection("#ustawienia/koszty-pracy", manager)).toBe("appearance");
   });
 });
 

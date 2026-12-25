@@ -9,6 +9,11 @@ import * as contractById from "@/app/api/v1/contracts/[contractId]/route";
 import * as documentContent from "@/app/api/v1/documents/[documentId]/content/route";
 import * as documentById from "@/app/api/v1/documents/[documentId]/route";
 import * as documentStorageUsage from "@/app/api/v1/documents/storage-usage/route";
+import * as laborCostPeople from "@/app/api/v1/labor-costs/[month]/people/route";
+import * as laborCostPublications from "@/app/api/v1/labor-costs/[month]/publications/route";
+import * as laborCostMonth from "@/app/api/v1/labor-costs/[month]/route";
+import * as laborCostUnit from "@/app/api/v1/labor-costs/cost-units/[employeeId]/route";
+import * as laborCostSettings from "@/app/api/v1/labor-costs/settings/route";
 import * as leaveCalendar from "@/app/api/v1/leave/calendar/route";
 import * as leaveDaysOff from "@/app/api/v1/leave/days-off/route";
 import * as leaveRequestCancel from "@/app/api/v1/leave/requests/[requestId]/cancel/route";
@@ -76,6 +81,12 @@ export const ROUTE_HANDLERS: Readonly<Record<string, NextRouteHandler>> = {
   "GET /api/v1/people/{employeeId}/timesheets/{month}": adapt(personTimesheet.GET),
   "GET /api/v1/timesheets/{month}": adapt(companyTimesheets.GET),
   "GET /api/v1/timesheets/{month}/csv": adapt(companyTimesheetsCsv.GET),
+  "GET /api/v1/labor-costs/settings": adapt(laborCostSettings.GET),
+  "PUT /api/v1/labor-costs/settings": adapt(laborCostSettings.PUT),
+  "PUT /api/v1/labor-costs/cost-units/{employeeId}": adapt(laborCostUnit.PUT),
+  "GET /api/v1/labor-costs/{month}": adapt(laborCostMonth.GET),
+  "GET /api/v1/labor-costs/{month}/people": adapt(laborCostPeople.GET),
+  "POST /api/v1/labor-costs/{month}/publications": adapt(laborCostPublications.POST),
   "GET /api/v1/documents/{documentId}/content": adapt(documentContent.GET),
   "PATCH /api/v1/documents/{documentId}": adapt(documentById.PATCH),
   "DELETE /api/v1/documents/{documentId}": adapt(documentById.DELETE),
@@ -139,4 +150,7 @@ export const CONTRACT_ROUTES: ProductContractBaseConfig["routes"] = [
   { method: "GET", path: "/api/v1/me", skipPermissionCheck: true, skipProductAccessCheck: true },
   { method: "GET", path: "/api/v1/timesheets/2026-10" },
   { method: "GET", path: "/api/v1/timesheets/2026-10/csv" },
+  { method: "GET", path: "/api/v1/labor-costs/2026-10" },
+  { method: "GET", path: "/api/v1/labor-costs/2026-10/people" },
+  { method: "GET", path: "/api/v1/labor-costs/settings" },
 ];

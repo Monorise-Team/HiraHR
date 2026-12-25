@@ -54,13 +54,13 @@ export function shiftMonth(month: string, by: number): string {
   return new Date(Date.UTC(year, number - 1 + by, 1)).toISOString().slice(0, 7);
 }
 
-function monthBounds(month: string): { start: Date; end: Date } {
+export function monthBounds(month: string): { start: Date; end: Date } {
   const start = fromIsoDate(`${month}-01`);
   return { start, end: new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)) };
 }
 
-/** Zestawienie obejmuje tylko miesiące, które się skończyły (według polskiego dnia). */
-function assertMonthEnded(month: string, today: string): void {
+/** Zestawienia i koszty pracy obejmują tylko miesiące, które się skończyły (według polskiego dnia). */
+export function assertMonthEnded(month: string, today: string): void {
   if (month >= today.slice(0, 7)) {
     throw new ApiFailure(422, "VALIDATION_FAILED", "Ten miesiąc jeszcze się nie skończył", [
       { field: "month", message: "Wybierz miesiąc, który się skończył" },
@@ -70,7 +70,7 @@ function assertMonthEnded(month: string, today: string): void {
 
 // ── Widoki ──────────────────────────────────────────────────────────────────
 
-const StoredDays = z.array(EmployeeTimesheetDay.omit({ absenceType: true }));
+export const StoredDays = z.array(EmployeeTimesheetDay.omit({ absenceType: true }));
 
 const timesheetSelect = {
   employeeId: true,
@@ -224,7 +224,7 @@ export interface TimesheetOptions {
   audit?: AuditEntryOptions;
 }
 
-function toPerson(directory: OrganizationDirectory, employeeId: string): TimesheetPerson {
+export function toPerson(directory: OrganizationDirectory, employeeId: string): TimesheetPerson {
   const person = directory.people.get(employeeId);
   if (!person) return { employeeId, ...UNKNOWN_PERSON };
   // „Usunięta osoba #1” z Core w całości jako nazwisko, bo zestawienie pokazuje najpierw nazwisko, potem imię
@@ -232,7 +232,7 @@ function toPerson(directory: OrganizationDirectory, employeeId: string): Timeshe
   return { employeeId, firstName: person.firstName, lastName: person.lastName };
 }
 
-function comparePersons(a: { person: TimesheetPerson }, b: { person: TimesheetPerson }): number {
+export function comparePersons(a: { person: TimesheetPerson }, b: { person: TimesheetPerson }): number {
   return (
     a.person.lastName.localeCompare(b.person.lastName, "pl") ||
     a.person.firstName.localeCompare(b.person.firstName, "pl") ||

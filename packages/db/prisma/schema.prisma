@@ -370,6 +370,89 @@ model EmployeeTimesheet {
   @@schema("public")
 }
 
+// ── Integracja K-19: koszty pracy w sumach dla FynraFinance (ADR-0128) ─────────────────────────
+
+/// Narzuty pracodawcy wpisane przez firmę, w setnych częściach procentu (`2048` to 20,48%). `null`: firma nie wpisała
+/// procentu, więc koszt jest „bez narzutów pracodawcy”.
+model LaborCostSettings {
+  organizationId          String   @id @map("organization_id") @db.Uuid
+  employmentSurchargeBp   Int?     @map("employment_surcharge_bp")
+  mandateSurchargeBp      Int?     @map("mandate_surcharge_bp")
+  specificTaskSurchargeBp Int?     @map("specific_task_surcharge_bp")
+  updatedByAccountId      String   @map("updated_by_account_id") @db.Uuid
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("labor_cost_settings")
+  @@schema("public")
+}
+
+/// Jednostka kosztów osoby, która w Core należy do kilku jednostek. Wybór obowiązuje, dopóki osoba do niej należy.
+model EmployeeCostUnit {
+  organizationId     String   @map("organization_id") @db.Uuid
+  employeeId         String   @map("employee_id") @db.Uuid
+  unitId             String   @map("unit_id") @db.Uuid
+  updatedByAccountId String   @map("updated_by_account_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([organizationId, employeeId])
+  @@map("employee_cost_units")
+  @@schema("public")
+}
+
+/// Nazwa projektu z KivoTasks (`kivotasks.project.changed`), potrzebna do pokazania kosztu projektu.
+model KivotasksProject {
+  organizationId  String   @map("organization_id") @db.Uuid
+  projectId       String   @map("project_id") @db.Uuid
+  name            String
+  resourceVersion Int      @map("resource_version")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([organizationId, projectId])
+  @@map("kivotasks_projects")
+  @@schema("public")
+}
+
+/// Minuty osoby na projektach KivoTasks w jednym miesiącu (`kivotasks.time_log.project_month_changed`).
+/// Znikają od razu przy usunięciu danych osoby.
+model EmployeeProjectMonth {
+  organizationId  String   @map("organization_id") @db.Uuid
+  employeeId      String   @map("employee_id") @db.Uuid
+  /// Miesiąc `RRRR-MM` w strefie czasowej firmy.
+  month           String
+  resourceVersion Int      @map("resource_version")
+  /// `[{ projectId, minutes }]`
+  projects        Json     @db.JsonB
+  /// Czas na zadaniach bez projektu.
+  otherMinutes    Int      @map("other_minutes")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([organizationId, employeeId, month])
+  @@index([organizationId, month])
+  @@map("employee_project_months")
+  @@schema("public")
+}
+
+/// Miesiąc kosztów pracy przekazany do FynraFinance: kto, kiedy, która wersja i skrót przekazanych sum. Bez kwot i osób.
+model LaborCostPublication {
+  organizationId       String   @map("organization_id") @db.Uuid
+  month                String
+  revision             Int
+  /// SHA-256 przekazanych sum; inny skrót dzisiejszych sum znaczy „Dane zmieniły się od przekazania”.
+  fingerprint          String
+  employeeCount        Int      @map("employee_count")
+  missingCount         Int      @map("missing_count")
+  publishedAt          DateTime @map("published_at") @db.Timestamptz(3)
+  publishedByAccountId String   @map("published_by_account_id") @db.Uuid
+
+  @@id([organizationId, month])
+  @@map("labor_cost_publications")
+  @@schema("public")
+}
+
 /// Firmy, które mają dokumenty (K-22, ADR-0121): tylko identyfikatory, bez danych firmowych i bez RLS.
 /// Przeliczenie zużycia miejsca raz na dobę bierze z niej firmy, a sumę plików liczy pod RLS każdej z nich.
 model DocumentOrganization {

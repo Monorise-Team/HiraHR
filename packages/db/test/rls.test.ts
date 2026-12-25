@@ -1015,3 +1015,89 @@ describe("RLS i ograniczenia ewidencji czasu pracy (integracja K-11, ADR-0122)",
     await expect(create({ state: "REOPENED" })).rejects.toThrow(/employee_timesheets_state_check/);
   });
 });
+
+describe("RLS i ograniczenia kosztów pracy (K-19, ADR-0128)", () => {
+  const employeeId = uuidv7();
+  const projectId = uuidv7();
+  const publication = {
+    organizationId: acme,
+    month: "2026-11",
+    revision: 1,
+    fingerprint: "a".repeat(64),
+    employeeCount: 3,
+    missingCount: 0,
+    publishedAt: new Date("2026-12-02T08:00:00Z"),
+    publishedByAccountId: uuidv7(),
+  };
+  const costUnit = { organizationId: acme, employeeId, unitId: uuidv7(), updatedByAccountId: uuidv7() };
+  const settings = { organizationId: acme, employmentSurchargeBp: 2048, updatedByAccountId: uuidv7() };
+  const project = { organizationId: acme, projectId, name: "Portal klienta", resourceVersion: 1 };
+  const projectMonth = {
+    organizationId: acme,
+    employeeId,
+    month: "2026-11",
+    resourceVersion: 1,
+    projects: [{ projectId, minutes: 600 }],
+    otherMinutes: 0,
+  };
+  const counts = async (tx: Parameters<Parameters<typeof withUser>[2]>[0]) => [
+    await tx.laborCostSettings.count(),
+    await tx.employeeCostUnit.count(),
+    await tx.laborCostPublication.count(),
+    await tx.kivotasksProject.count(),
+    await tx.employeeProjectMonth.count(),
+  ];
+
+  it("ustawienia i przekazania zapisuje osoba z firmy, a dane z KivoTasks tylko proces firmy bez osoby", async () => {
+    await withUser(db, anna, async (tx) => {
+      await tx.laborCostSettings.create({ data: settings });
+      await tx.employeeCostUnit.create({ data: costUnit });
+      await tx.laborCostPublication.create({ data: publication });
+    });
+    await withOrganizationSystem(db, acme, async (tx) => {
+      await tx.kivotasksProject.create({ data: project });
+      await tx.employeeProjectMonth.create({ data: projectMonth });
+    });
+    expect(await withUser(db, anna, counts)).toEqual([1, 1, 1, 1, 1]);
+    expect(await withUser(db, celina, counts)).toEqual([0, 0, 0, 0, 0]);
+    expect(await withOutboxWorker(db, counts)).toEqual([0, 0, 0, 0, 0]);
+
+    // Inna firma nic nie dopisze, a osoba nie poprawi czasu ani projektu z KivoTasks
+    const month = "2026-10";
+    const denied = [
+      withUser(db, celina, (tx) => tx.laborCostPublication.create({ data: { ...publication, month } })),
+      withOrganizationSystem(db, globex, (tx) => tx.employeeProjectMonth.create({ data: { ...projectMonth, month } })),
+      withOrganizationSystem(db, acme, (tx) => tx.laborCostPublication.create({ data: { ...publication, month } })),
+      withUser(db, anna, (tx) => tx.employeeProjectMonth.create({ data: { ...projectMonth, month } })),
+      withUser(db, anna, (tx) => tx.kivotasksProject.create({ data: { ...project, projectId: uuidv7() } })),
+    ];
+    for (const result of await Promise.allSettled(denied)) expect(result.status).toBe("rejected");
+    expect(await withUser(db, anna, (tx) => tx.employeeProjectMonth.updateMany({ data: { otherMinutes: 5 } }))).toEqual(
+      {
+        count: 0,
+      },
+    );
+    expect(await withUser(db, celina, (tx) => tx.employeeCostUnit.deleteMany())).toEqual({ count: 0 });
+
+    // Poza wyborem jednostki kosztów nikt niczego nie usuwa bez zlecenia z Core
+    const deleted = await withUser(db, anna, async (tx) => [
+      (await tx.laborCostSettings.deleteMany()).count,
+      (await tx.laborCostPublication.deleteMany()).count,
+      (await tx.kivotasksProject.deleteMany()).count,
+      (await tx.employeeProjectMonth.deleteMany()).count,
+      (await tx.employeeCostUnit.deleteMany()).count,
+    ]);
+    expect(deleted).toEqual([0, 0, 0, 0, 1]);
+  });
+
+  it("odrzuca narzut spoza 0-100% i przekazanie mniej niż trzech osób (CHECK)", async () => {
+    await expect(
+      withUser(db, anna, (tx) => tx.laborCostSettings.updateMany({ data: { mandateSurchargeBp: 10_001 } })),
+    ).rejects.toThrow(/labor_cost_settings_surcharges_check/);
+    await expect(
+      withUser(db, anna, (tx) =>
+        tx.laborCostPublication.create({ data: { ...publication, month: "2026-09", employeeCount: 2 } }),
+      ),
+    ).rejects.toThrow(/labor_cost_publications_counts_check/);
+  });
+});

@@ -68,6 +68,21 @@ Migracja zakłada tabelę `public.employment_announcements`, która przechowuje 
 - **RLS (`ENABLE` + `FORCE`):** czyta cała firma w swoim kontekście (`organization_read`), a zapis wymaga kontekstu firmy bez osoby (`system_insert`, `system_update`), więc żadne żądanie użytkownika nie zmieni zatwierdzonych godzin.
 - **CHECK:** poprawny miesiąc, dodatnie wersje, komplet dni, sum i daty zatwierdzenia albo nic, a `APPROVED` zawsze z kompletem.
 
+## Tabele integracji K-19: koszty pracy (`20261225150000_labor_costs`)
+
+Koszt osoby nigdzie się nie zapisuje. W bazie są tylko dane do liczenia i znacznik przekazania. Opis działania: [labor-costs.md](labor-costs.md).
+
+| Tabela                    | Kto zapisuje               | Przeznaczenie                                                                                          |
+| ------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `labor_cost_settings`     | osoba z firmy              | Narzuty trzech rodzajów umów w setnych częściach procentu, `NULL` bez wpisanego procentu.              |
+| `employee_cost_units`     | osoba z firmy              | Jednostka kosztów osoby z kilku jednostek.                                                             |
+| `kivotasks_projects`      | odbiór zdarzeń (bez osoby) | Nazwa projektu z KivoTasks z `resource_version`.                                                       |
+| `employee_project_months` | odbiór zdarzeń (bez osoby) | Minuty osoby na projektach w miesiącu (`projects` JSONB) i `other_minutes` z `resource_version`.       |
+| `labor_cost_publications` | osoba z firmy              | Przekazany miesiąc: `revision`, `fingerprint`, liczba osób i braków, kto i kiedy. Bez kwot i bez osób. |
+
+- **RLS (`ENABLE` + `FORCE`):** odczyt w kontekście firmy, zapis według kolumny wyżej (`user_*` wymaga osoby, `system_*` jej braku). `DELETE` działa tylko przy usuwaniu danych firmy albo osoby; wyjątkiem jest `employee_cost_units`, z której kadry mogą wycofać wybór.
+- **Usunięcie danych osoby:** `employee_cost_units` i `employee_project_months` znikają od razu, a restrykcyjne polityki `person_removal_no_insert` i `person_removal_no_update` nie wpuszczą spóźnionego zdarzenia.
+
 ## Tabela integracji K-22: firmy z dokumentami (`20261222220000_document_organizations`)
 
 `public.document_organizations` ma tylko identyfikatory firm, które dodały dokument, bez danych firmowych i bez RLS. Wpis powstaje w transakcji dodania dokumentu. Przeliczenie zużycia miejsca raz na dobę bierze z niej firmy, a sumę plików każdej z nich liczy przez `withOrganizationSystem`, czyli pod jej RLS (ADR-0121).

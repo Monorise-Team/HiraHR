@@ -20,6 +20,11 @@ Przykład: Anna, Owner Acme, zleca eksport w Portalu. HiraHR odbiera swoją czę
 | `dokumenty`                   | metadane dokumentów z akt osobowych (części A do E) i dodatkowych, z kolumnami `fileIncluded` i `archivePath` |
 | `ewidencja-czasu`             | zatwierdzone w TimoTime miesiące czasu pracy zapisane w HiraHR                                                |
 | `dni-ewidencji-czasu`         | dni z miesięcy zapisanych w ewidencji czasu pracy HiraHR                                                      |
+| `narzuty-pracodawcy`          | narzuty w procentach, którymi HiraHR liczy szacunkowy koszt pracy                                             |
+| `jednostki-kosztow`           | jednostka kosztów osób należących do kilku jednostek                                                          |
+| `projekty-kivotasks`          | nazwy projektów z KivoTasks używane przy kosztach pracy                                                       |
+| `czas-na-projektach`          | minuty osób na projektach KivoTasks w miesiącu                                                                |
+| `przekazane-koszty-pracy`     | miesiące przekazane do FynraFinance: wersja, liczba osób, kto i kiedy (bez kwot)                              |
 | `dostep-do-danych-wrazliwych` | dziennik odczytów i zmian danych wrażliwych (kto, czyje dane, które pola i kiedy)                             |
 | `dostep-do-dokumentow`        | dziennik operacji na dokumentach akt osobowych                                                                |
 

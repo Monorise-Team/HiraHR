@@ -4,7 +4,8 @@ import { definePermissions, type PermissionKeyOf } from "@monorise-team/permissi
  * Uprawnienia HiraHR deklarowane w kodzie produktu (ADR-0036, ADR-0104, karta produktu HiraHR).
  * Manifest i gotowe role są rejestrowane w MonoriseCore poleceniem `pnpm permissions:register`.
  * Zakres (`ORGANIZATION` albo jednostki Core) ogranicza, czyje kartoteki, wnioski i dokumenty widać.
- * `sensitive.*` (ADR-0033, ADR-0104) i `timesheets.export` (ADR-0122) HiraHR uznaje wyłącznie w zakresie całej firmy.
+ * `sensitive.*` (ADR-0033, ADR-0104), `timesheets.export` (ADR-0122) i `labor_costs.manage` (ADR-0128) HiraHR uznaje
+ * wyłącznie w zakresie całej firmy.
  *
  * `support: true` dostaje operator Monorise, gdy Owner zgodzi się na dostęp serwisowy (ADR-0119): tylko odczyt,
  * w zakresie całej firmy. Prywatnych danych osoby, urlopów i dokumentów operator nie widzi.
@@ -32,6 +33,10 @@ export const HIRAHR_PERMISSIONS = definePermissions("hirahr", {
     description: "Zestawienie czasu pracy firmy dla płac i pobranie go do CSV; tylko w zakresie całej firmy",
     mfa: true,
   },
+  "labor_costs.manage": {
+    description: "Liczenie kosztów pracy i przekazywanie sum do FynraFinance; tylko w zakresie całej firmy",
+    mfa: true,
+  },
   "settings.manage": {
     description: "Ustawienia HiraHR: stanowiska i polityki urlopowe",
     mfa: true,
@@ -47,6 +52,7 @@ export const HIRAHR_ORGANIZATION_ONLY_PERMISSIONS: readonly HirahrPermissionKey[
   HIRAHR_PERMISSIONS.keys["sensitive.read"],
   HIRAHR_PERMISSIONS.keys["sensitive.update"],
   HIRAHR_PERMISSIONS.keys["timesheets.export"],
+  HIRAHR_PERMISSIONS.keys["labor_costs.manage"],
 ];
 
 export interface HirahrRoleTemplate {
@@ -81,8 +87,8 @@ export const HIRAHR_ROLE_TEMPLATES = [
     key: "hirahr.hr",
     name: "Kadry",
     description:
-      "Prowadzi kartoteki, urlopy, dokumenty i ustawienia; dane wrażliwe i zestawienie czasu pracy tylko przy " +
-      "przypisaniu w zakresie całej firmy",
+      "Prowadzi kartoteki, urlopy, dokumenty i ustawienia; dane wrażliwe, zestawienie czasu pracy i koszty pracy " +
+      "tylko przy przypisaniu w zakresie całej firmy",
     permissions: [
       HIRAHR_PERMISSIONS.keys["employees.read"],
       HIRAHR_PERMISSIONS.keys["employees.update"],
@@ -94,6 +100,7 @@ export const HIRAHR_ROLE_TEMPLATES = [
       HIRAHR_PERMISSIONS.keys["documents.read"],
       HIRAHR_PERMISSIONS.keys["documents.manage"],
       HIRAHR_PERMISSIONS.keys["timesheets.export"],
+      HIRAHR_PERMISSIONS.keys["labor_costs.manage"],
       HIRAHR_PERMISSIONS.keys["settings.manage"],
     ],
   },

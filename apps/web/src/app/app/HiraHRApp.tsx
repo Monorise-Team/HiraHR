@@ -4,6 +4,7 @@ import { ApiError, createClient, type Me, type Unit } from "@hirahr/client";
 import { productThemes, ThemeProvider, ToastProvider } from "@monorise-team/ui";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { HiraHRShell } from "./HiraHRShell";
+import { LaborCostsView } from "./components/LaborCostsView";
 import { LeaveView } from "./components/LeaveView";
 import { PeopleView } from "./components/PeopleView";
 import { PersonView } from "./components/PersonView";
@@ -270,6 +271,16 @@ function HiraHRContent() {
   } else if (activeView === "timesheets" && capabilities.exportTimesheets) {
     content = (
       <TimesheetsView key={refreshKey} client={client} month={route.month} canOpenPeople={capabilities.readEmployees} />
+    );
+  } else if (activeView === "labor-costs" && capabilities.manageLaborCosts) {
+    content = (
+      <LaborCostsView
+        key={refreshKey}
+        client={client}
+        month={route.month}
+        canOpenPeople={capabilities.readEmployees}
+        canReadSensitive={capabilities.readSensitive}
+      />
     );
   } else {
     content = (

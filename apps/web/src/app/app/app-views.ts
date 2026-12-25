@@ -1,10 +1,12 @@
 import type { Capabilities } from "@hirahr/client";
 import { TimesheetMonthKey } from "@hirahr/contracts";
 
-export type AppView = "profile" | "people" | "person" | "leave" | "timesheets" | "settings";
+export type AppView = "profile" | "people" | "person" | "leave" | "timesheets" | "labor-costs" | "settings";
 
-/** Sekcje „Ustawień”: „Wygląd” ma każda osoba, „Stanowiska” tylko z uprawnieniem do ustawień firmy. */
-export type SettingsSection = "appearance" | "positions";
+/** Sekcje „Ustawień”: „Wygląd” ma każda osoba, a sekcje firmy tylko osoba z uprawnieniem. */
+export type SettingsSection = "appearance" | "positions" | "labor-costs";
+
+type SettingsCapabilities = Pick<Capabilities, "manageSettings" | "manageLaborCosts">;
 
 export const VIEW_HASHES: Record<AppView, string> = {
   profile: "#moj-profil",
@@ -12,12 +14,14 @@ export const VIEW_HASHES: Record<AppView, string> = {
   person: "#osoba",
   leave: "#urlopy",
   timesheets: "#czas-pracy",
+  "labor-costs": "#koszty-pracy",
   settings: "#ustawienia",
 };
 
 export const SETTINGS_HASHES: Record<SettingsSection, string> = {
   appearance: "#ustawienia/wyglad",
   positions: "#ustawienia/stanowiska",
+  "labor-costs": "#ustawienia/koszty-pracy",
 };
 
 /** Adresy sprzed wspólnej zakładki „Ustawienia”; działają dalej (zakładki w przeglądarce, stare linki). */
@@ -30,20 +34,21 @@ export interface AppRoute {
   readonly view: AppView;
   /** Pracownik Core dla widoku karty osoby (`#osoba/<id>`). */
   readonly employeeId: string | null;
-  /** Miesiąc zestawienia czasu pracy (`#czas-pracy/2026-10`); `null` to ostatni zakończony miesiąc. */
+  /** Miesiąc czasu albo kosztów pracy (`#czas-pracy/2026-10`); `null` to ostatni zakończony miesiąc. */
   readonly month: string | null;
 }
 
 /** Sekcje „Ustawień”, które widzi osoba z tymi uprawnieniami, w kolejności na ekranie. */
-export function visibleSettingsSections(capabilities: Pick<Capabilities, "manageSettings">): SettingsSection[] {
-  return capabilities.manageSettings ? ["appearance", "positions"] : ["appearance"];
+export function visibleSettingsSections(capabilities: SettingsCapabilities): SettingsSection[] {
+  return [
+    "appearance",
+    ...(capabilities.manageSettings ? (["positions"] as const) : []),
+    ...(capabilities.manageLaborCosts ? (["labor-costs"] as const) : []),
+  ];
 }
 
 /** Sekcja „Ustawień” z adresu. Nieznana albo niedostępna dla tej osoby wraca do „Wyglądu”. */
-export function parseSettingsSection(
-  hash: string,
-  capabilities: Pick<Capabilities, "manageSettings">,
-): SettingsSection {
+export function parseSettingsSection(hash: string, capabilities: SettingsCapabilities): SettingsSection {
   const normalized = hash.trim().toLowerCase();
   const section =
     LEGACY_SETTINGS_HASHES[normalized] ??
@@ -63,9 +68,14 @@ export function timesheetsHash(month: string): string {
   return `${VIEW_HASHES.timesheets}/${month}`;
 }
 
+/** Adres kosztów pracy za wybrany miesiąc. */
+export function laborCostsHash(month: string): string {
+  return `${VIEW_HASHES["labor-costs"]}/${month}`;
+}
+
 /**
  * Rozpoznaje widok i parametr z fragmentu adresu: `#osoba/<uuid>` to karta osoby, `#czas-pracy/<miesiąc>`
- * zestawienie miesiąca, a nieznany albo pusty fragment wraca do „Mój profil”.
+ * i `#koszty-pracy/<miesiąc>` zestawienia miesiąca, a nieznany albo pusty fragment wraca do „Mój profil”.
  */
 export function parseRouteFromHash(hash: string): AppRoute {
   const normalized = hash.trim().toLowerCase();
@@ -77,7 +87,7 @@ export function parseRouteFromHash(hash: string): AppRoute {
       : { view: "people", employeeId: null, month: null };
   }
   const view = parseViewFromHash(hash);
-  const month = view === "timesheets" ? normalized.slice(`${VIEW_HASHES.timesheets}/`.length) : "";
+  const month = view === "timesheets" || view === "labor-costs" ? normalized.slice(`${VIEW_HASHES[view]}/`.length) : "";
   return { view, employeeId: null, month: TimesheetMonthKey.safeParse(month).success ? month : null };
 }
 
@@ -108,7 +118,7 @@ export function resolveAccessDenialMessage(capabilities: Capabilities): string |
 }
 
 /**
- * Zamienia fragment adresu (`#moj-profil`, `#ludzie`, `#urlopy`, `#czas-pracy/…`, `#ustawienia/…`) na aktywny widok aplikacji.
+ * Zamienia fragment adresu (`#moj-profil`, `#ludzie`, `#czas-pracy/…`, `#ustawienia/…`) na aktywny widok aplikacji.
  * Nieznany albo pusty fragment wraca do widoku „Mój profil”.
  */
 export function parseViewFromHash(hash: string): AppView {
@@ -117,7 +127,9 @@ export function parseViewFromHash(hash: string): AppView {
   if (normalized in LEGACY_SETTINGS_HASHES) return "settings";
   if (normalized === VIEW_HASHES.people) return "people";
   if (normalized === VIEW_HASHES.leave) return "leave";
-  if (normalized === VIEW_HASHES.timesheets || normalized.startsWith(`${VIEW_HASHES.timesheets}/`)) return "timesheets";
+  for (const view of ["timesheets", "labor-costs"] as const) {
+    if (normalized === VIEW_HASHES[view] || normalized.startsWith(`${VIEW_HASHES[view]}/`)) return view;
+  }
   return "profile";
 }
 

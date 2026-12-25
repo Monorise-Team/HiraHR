@@ -176,6 +176,7 @@ describe("uprawnienia HiraHR z migawki MonoriseCore i pamięć podręczna", () =
       manageDocuments: false,
       manageSettings: false,
       exportTimesheets: false,
+      manageLaborCosts: false,
     });
   });
 
@@ -204,6 +205,7 @@ describe("uprawnienia HiraHR z migawki MonoriseCore i pamięć podręczna", () =
       manageDocuments: false,
       manageSettings: false,
       exportTimesheets: false,
+      manageLaborCosts: false,
     });
 
     const teamsError = await assertPermissionScope(caller, HIRAHR_PERMISSIONS.keys["leave.manage"]).catch((e) => e);
@@ -262,6 +264,7 @@ describe("uprawnienia HiraHR z migawki MonoriseCore i pamięć podręczna", () =
       manageDocuments: false,
       manageSettings: true,
       exportTimesheets: false,
+      manageLaborCosts: false,
     });
 
     const owner = acme.addEmployee({ firstName: "Ola", lastName: "Właścicielka", isOwner: true });

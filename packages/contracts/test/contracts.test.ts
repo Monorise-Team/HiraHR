@@ -33,7 +33,7 @@ const CoreRegisterRoleTemplatesRequest = z
 describe("manifest uprawnień HiraHR", () => {
   it("spełnia schemat manifestu z @monorise-team/permissions", () => {
     const parsed = permissionManifestSchema.parse(HIRAHR_PERMISSION_MANIFEST);
-    expect(parsed).toHaveLength(11);
+    expect(parsed).toHaveLength(12);
     expect(HIRAHR_PERMISSIONS.product).toBe("hirahr");
   });
 
@@ -49,12 +49,14 @@ describe("manifest uprawnień HiraHR", () => {
       "hirahr.documents.read",
       "hirahr.documents.manage",
       "hirahr.timesheets.export",
+      "hirahr.labor_costs.manage",
       "hirahr.settings.manage",
     ]);
     expect(HIRAHR_ORGANIZATION_ONLY_PERMISSIONS).toEqual([
       "hirahr.sensitive.read",
       "hirahr.sensitive.update",
       "hirahr.timesheets.export",
+      "hirahr.labor_costs.manage",
     ]);
     for (const entry of HIRAHR_PERMISSION_MANIFEST) {
       expect(entry.key.startsWith("hirahr.")).toBe(true);
@@ -68,6 +70,7 @@ describe("manifest uprawnień HiraHR", () => {
       "hirahr.sensitive.read",
       "hirahr.sensitive.update",
       "hirahr.timesheets.export",
+      "hirahr.labor_costs.manage",
       "hirahr.settings.manage",
     ]);
     for (const entry of HIRAHR_PERMISSION_MANIFEST) {
@@ -151,6 +154,7 @@ describe("schematy kopert API i profilu Me", () => {
         manageDocuments: false,
         manageSettings: false,
         exportTimesheets: false,
+        manageLaborCosts: false,
       },
     });
     expect(meParsed.apps).toEqual({ products: ["hirahr"], portal: false });
@@ -168,6 +172,7 @@ describe("schematy kopert API i profilu Me", () => {
       manageDocuments: false,
       manageSettings: false,
       exportTimesheets: false,
+      manageLaborCosts: false,
     });
   });
 

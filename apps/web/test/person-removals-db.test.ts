@@ -305,10 +305,28 @@ async function addRecords(person: Person): Promise<SeededRecords> {
         announcedStartDate: new Date("2026-01-01T00:00:00.000Z"),
       },
     });
+    await tx.employeeCostUnit.create({
+      data: {
+        organizationId: person.organizationId,
+        employeeId: person.employeeId,
+        unitId: uuidv7(),
+        updatedByAccountId: ewa.accountId,
+      },
+    });
   });
 
-  await withOrganizationSystem(db, person.organizationId, (tx) =>
-    tx.employeeTimesheet.create({
+  await withOrganizationSystem(db, person.organizationId, async (tx) => {
+    await tx.employeeProjectMonth.create({
+      data: {
+        organizationId: person.organizationId,
+        employeeId: person.employeeId,
+        month: "2026-11",
+        resourceVersion: 1,
+        projects: [{ projectId: uuidv7(), minutes: 600 }],
+        otherMinutes: 0,
+      },
+    });
+    await tx.employeeTimesheet.create({
       data: {
         organizationId: person.organizationId,
         employeeId: person.employeeId,
@@ -320,8 +338,8 @@ async function addRecords(person: Person): Promise<SeededRecords> {
         totals: { ...timotimeTimesheetTotals([]) },
         approvedAt: at("2026-12-01T08:00:00"),
       },
-    }),
-  );
+    });
+  });
 
   await db.session.create({
     data: {
@@ -380,6 +398,8 @@ async function recordsOf(person: Person) {
     }),
     syncJobs: await tx.coreEmployeeSync.count({ where }),
     announcements: await tx.employmentAnnouncement.count({ where }),
+    projectMonths: await tx.employeeProjectMonth.count({ where }),
+    costUnits: await tx.employeeCostUnit.count({ where }),
   }));
   return {
     ...data,
@@ -398,6 +418,8 @@ const NOTHING = {
   documentLogs: [],
   syncJobs: 0,
   announcements: 0,
+  projectMonths: 0,
+  costUnits: 0,
   sessions: 0,
 };
 

@@ -210,6 +210,7 @@ describe("odporność serwera HiraHR na krótkie awarie MonoriseCore", () => {
       manageDocuments: false,
       manageSettings: false,
       exportTimesheets: false,
+      manageLaborCosts: false,
     });
     expect(fakeCore.calls("permissionSnapshot")).toBe(2);
   });

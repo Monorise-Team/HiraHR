@@ -65,6 +65,11 @@ export const ModelName = {
   CoreEmployeeSync: 'CoreEmployeeSync',
   EmploymentAnnouncement: 'EmploymentAnnouncement',
   EmployeeTimesheet: 'EmployeeTimesheet',
+  LaborCostSettings: 'LaborCostSettings',
+  EmployeeCostUnit: 'EmployeeCostUnit',
+  KivotasksProject: 'KivotasksProject',
+  EmployeeProjectMonth: 'EmployeeProjectMonth',
+  LaborCostPublication: 'LaborCostPublication',
   DocumentOrganization: 'DocumentOrganization',
   PersonRemoval: 'PersonRemoval',
   PersonRemovalFile: 'PersonRemovalFile',
@@ -303,6 +308,71 @@ export const EmployeeTimesheetScalarFieldEnum = {
 } as const
 
 export type EmployeeTimesheetScalarFieldEnum = (typeof EmployeeTimesheetScalarFieldEnum)[keyof typeof EmployeeTimesheetScalarFieldEnum]
+
+
+export const LaborCostSettingsScalarFieldEnum = {
+  organizationId: 'organizationId',
+  employmentSurchargeBp: 'employmentSurchargeBp',
+  mandateSurchargeBp: 'mandateSurchargeBp',
+  specificTaskSurchargeBp: 'specificTaskSurchargeBp',
+  updatedByAccountId: 'updatedByAccountId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type LaborCostSettingsScalarFieldEnum = (typeof LaborCostSettingsScalarFieldEnum)[keyof typeof LaborCostSettingsScalarFieldEnum]
+
+
+export const EmployeeCostUnitScalarFieldEnum = {
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  unitId: 'unitId',
+  updatedByAccountId: 'updatedByAccountId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EmployeeCostUnitScalarFieldEnum = (typeof EmployeeCostUnitScalarFieldEnum)[keyof typeof EmployeeCostUnitScalarFieldEnum]
+
+
+export const KivotasksProjectScalarFieldEnum = {
+  organizationId: 'organizationId',
+  projectId: 'projectId',
+  name: 'name',
+  resourceVersion: 'resourceVersion',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type KivotasksProjectScalarFieldEnum = (typeof KivotasksProjectScalarFieldEnum)[keyof typeof KivotasksProjectScalarFieldEnum]
+
+
+export const EmployeeProjectMonthScalarFieldEnum = {
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  month: 'month',
+  resourceVersion: 'resourceVersion',
+  projects: 'projects',
+  otherMinutes: 'otherMinutes',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EmployeeProjectMonthScalarFieldEnum = (typeof EmployeeProjectMonthScalarFieldEnum)[keyof typeof EmployeeProjectMonthScalarFieldEnum]
+
+
+export const LaborCostPublicationScalarFieldEnum = {
+  organizationId: 'organizationId',
+  month: 'month',
+  revision: 'revision',
+  fingerprint: 'fingerprint',
+  employeeCount: 'employeeCount',
+  missingCount: 'missingCount',
+  publishedAt: 'publishedAt',
+  publishedByAccountId: 'publishedByAccountId'
+} as const
+
+export type LaborCostPublicationScalarFieldEnum = (typeof LaborCostPublicationScalarFieldEnum)[keyof typeof LaborCostPublicationScalarFieldEnum]
 
 
 export const DocumentOrganizationScalarFieldEnum = {

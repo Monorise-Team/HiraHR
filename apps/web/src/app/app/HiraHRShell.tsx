@@ -29,6 +29,7 @@ import {
   Briefcase,
   CalendarDays,
   Clock,
+  Coins,
   Keyboard,
   LogOut,
   Palette,
@@ -99,10 +100,11 @@ export function HiraHRShell({
       { shortcut: "g l", handler: () => onNavigate("people") },
       { shortcut: "g u", handler: () => onNavigate("leave"), enabled: !isSupport },
       ...(capabilities.exportTimesheets ? [{ shortcut: "g c", handler: () => onNavigate("timesheets") }] : []),
+      ...(capabilities.manageLaborCosts ? [{ shortcut: "g k", handler: () => onNavigate("labor-costs") }] : []),
       { shortcut: "g o", handler: () => onNavigate("settings") },
       { shortcut: "g w", handler: () => onOpenSettings("appearance") },
     ],
-    [capabilities.exportTimesheets, isSupport, onNavigate, onOpenSettings],
+    [capabilities.exportTimesheets, capabilities.manageLaborCosts, isSupport, onNavigate, onOpenSettings],
   );
 
   useHotkeys(hotkeys, { ignoreWhenModalOpen: true });
@@ -142,6 +144,18 @@ export function HiraHRShell({
               shortcut: "g c",
               keywords: ["czas pracy", "godziny", "ewidencja", "place", "timotime", "csv", "timesheets"],
               onSelect: () => onNavigate("timesheets"),
+            },
+          ]
+        : []),
+      ...(capabilities.manageLaborCosts
+        ? [
+            {
+              id: "go-labor-costs",
+              label: "Koszty pracy",
+              icon: <Coins size={16} aria-hidden />,
+              shortcut: "g k",
+              keywords: ["koszty pracy", "place", "narzuty", "projekty", "fynrafinance", "labor costs"],
+              onSelect: () => onNavigate("labor-costs"),
             },
           ]
         : []),
@@ -217,6 +231,7 @@ export function HiraHRShell({
   }, [
     busy,
     capabilities.exportTimesheets,
+    capabilities.manageLaborCosts,
     capabilities.manageSettings,
     handleSwitchAccount,
     isSupport,
@@ -242,12 +257,13 @@ export function HiraHRShell({
           { label: "Ludzie", shortcut: "g l" },
           ...(isSupport ? [] : [{ label: "Urlopy", shortcut: "g u" }]),
           ...(capabilities.exportTimesheets ? [{ label: "Czas pracy", shortcut: "g c" }] : []),
+          ...(capabilities.manageLaborCosts ? [{ label: "Koszty pracy", shortcut: "g k" }] : []),
           { label: "Ustawienia", shortcut: "g o" },
           { label: "Wygląd", shortcut: "g w" },
         ],
       },
     ],
-    [capabilities.exportTimesheets, isSupport],
+    [capabilities.exportTimesheets, capabilities.manageLaborCosts, isSupport],
   );
 
   return (
@@ -295,6 +311,14 @@ export function HiraHRShell({
               icon={<Clock aria-hidden />}
               label="Czas pracy"
               active={view === "timesheets"}
+            />
+          ) : null}
+          {capabilities.manageLaborCosts ? (
+            <SidebarLink
+              href={VIEW_HASHES["labor-costs"]}
+              icon={<Coins aria-hidden />}
+              label="Koszty pracy"
+              active={view === "labor-costs"}
             />
           ) : null}
         </SidebarNav>

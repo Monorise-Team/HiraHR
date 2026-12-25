@@ -65,8 +65,8 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
 ## Uprawnienia, role i kanał zdarzeń
 
 - **Deklaracja:** `packages/contracts/src/permissions.ts` (`definePermissions("hirahr", ...)`):
-  - `hirahr.employees.read|update`, `hirahr.sensitive.read|update`, `hirahr.leave.request|approve|manage`, `hirahr.documents.read|manage`, `hirahr.timesheets.export`, `hirahr.settings.manage`.
-  - `hirahr.sensitive.read`, `hirahr.sensitive.update`, `hirahr.timesheets.export` i `hirahr.settings.manage` mają w manifeście `mfa: true` (ADR-0117): Core wymaga drugiego składnika logowania od każdej osoby z rolą, która je zawiera, a bez niego kończy sesję przy odświeżeniu tokenu (`mfa_required`).
+  - `hirahr.employees.read|update`, `hirahr.sensitive.read|update`, `hirahr.leave.request|approve|manage`, `hirahr.documents.read|manage`, `hirahr.timesheets.export`, `hirahr.labor_costs.manage`, `hirahr.settings.manage`.
+  - `hirahr.sensitive.read`, `hirahr.sensitive.update`, `hirahr.timesheets.export`, `hirahr.labor_costs.manage` i `hirahr.settings.manage` mają w manifeście `mfa: true` (ADR-0117): Core wymaga drugiego składnika logowania od każdej osoby z rolą, która je zawiera, a bez niego kończy sesję przy odświeżeniu tokenu (`mfa_required`).
   - Gotowe role: `hirahr.employee` (Pracownik), `hirahr.manager` (Kierownik), `hirahr.hr` (Kadry).
   - Samoobsługa (własna kartoteka, saldo i wnioski) działa dla każdej osoby z dostępem do produktu, bez ról.
 - **Rejestracja w Core:** `pnpm permissions:register` (`apps/web/scripts/register-permissions.mjs` i `src/server/core-registration.ts`, zakres `core:permissions.register`). Wysyła idempotentnie najpierw manifest uprawnień, potem szablony ról.
@@ -75,12 +75,12 @@ Core jest źródłem tożsamości, pracowników, jednostek, przełożonych i wym
   - `assertProductAccess` zwraca `403 PRODUCT_ACCESS_REQUIRED`, gdy `"hirahr"` nie ma w `snapshot.products`.
   - `assertPermission` i `assertPermissionScope` sprawdzają dostęp do produktu oraz uprawnienie lub jego efektywny zakres (`ORGANIZATION` albo `LIMITED` z `unitIds` i `resourceIds`).
   - `capabilitiesFromSnapshot` wylicza `Capabilities` dla `GET /api/v1/me`.
-  - **Dane wrażliwe tylko w zakresie całej firmy (ADR-0104):** `canOrganizationWide` i `assertOrganizationWidePermission` uznają `hirahr.sensitive.*` i `hirahr.timesheets.export` (ADR-0122) wyłącznie przy zakresie `ORGANIZATION`; przypisanie ograniczone do jednostek nie daje dostępu (Core nie ma takiego ograniczenia, pilnuje go HiraHR). Lista takich uprawnień: `HIRAHR_ORGANIZATION_ONLY_PERMISSIONS`.
+  - **Dane wrażliwe tylko w zakresie całej firmy (ADR-0104):** `canOrganizationWide` i `assertOrganizationWidePermission` uznają `hirahr.sensitive.*`, `hirahr.timesheets.export` (ADR-0122) i `hirahr.labor_costs.manage` (ADR-0128) wyłącznie przy zakresie `ORGANIZATION`; przypisanie ograniczone do jednostek nie daje dostępu (Core nie ma takiego ograniczenia, pilnuje go HiraHR). Lista takich uprawnień: `HIRAHR_ORGANIZATION_ONLY_PERMISSIONS`.
 - **Kanał zdarzeń Core (`src/server/event-feed.ts` i `src/instrumentation.ts`, ADR-0100):**
   - W środowisku Node.js `register()` uruchamia `startCoreEventPolling()`, gdy `HIRAHR_EVENT_FEED_INTERVAL_MS > 0` (domyślnie `5000`, `0` wyłącza).
   - Po odebraniu `organization.permissions.changed` natychmiast wywołuje `invalidatePermissionCache({ organizationId, accountId })`.
   - Ograniczenie: pamięć podręczna uprawnień działa w pamięci pojedynczego procesu; przed skalowaniem na wiele instancji potrzebna będzie wspólna pamięć podręczna albo kursor na instancję.
-  - Zatwierdzone miesiące czasu pracy z TimoTime: [timesheets.md](timesheets.md).
+  - Zatwierdzone miesiące czasu pracy z TimoTime: [timesheets.md](timesheets.md). Projekty i czas na nich z KivoTasks: [labor-costs.md](labor-costs.md).
 
 ## Ogłoszenia zatrudnienia (integracja K-07, ADR-0123)
 
@@ -97,10 +97,10 @@ HiraHR ogłasza początek i koniec zatrudnienia pracownika innym produktom (np. 
 ## Powłoka aplikacji (`apps/web/src/app/app/`)
 
 - Korzysta wyłącznie z `@monorise-team/ui` i tokenów `@monorise-team/tokens` (ADR-0091).
-- `HiraHRApp.tsx`: zarządza stanem sesji (`LoadingView`, `SignedOutView` z bezpiecznym powrotem `sanitizeReturnTo`, `LoadErrorView`, `NoAccessView`) i wyborem widoku z fragmentu URL (`app-views.ts`: `#moj-profil`, `#ludzie`, `#urlopy`, `#czas-pracy/<miesiąc>`, `#ustawienia/…`; stare `#wyglad` i `#stanowiska` działają dalej). Do aplikacji wystarcza dostęp do produktu (samoobsługa).
-- `HiraHRShell.tsx`: `AppShell`, zwijany `SidebarShell` z przełącznikiem aplikacji (`AppSwitcher` z `@monorise-team/ui`, adresy z `app-links.ts` przez `@monorise-team/config/apps`, ukryty w podglądzie — ADR-0097 i ADR-0118), paleta poleceń `⌘K` (`CommandPalette`), pomoc skrótów (`ShortcutsHelp` pod `?`) i skróty `g p` (Mój profil), `g l` (Ludzie), `g u` (Urlopy), `g c` (Czas pracy), `g o` (Ustawienia), `g w` (Wygląd).
-- „Ludzie” widać z `employees.read`, „Czas pracy” z `timesheets.export`, a „Urlopy” i „Ustawienia” widzi każda osoba z dostępem do produktu.
-- „Ustawienia” (`components/SettingsView.tsx`, `SettingsLayout` z `@monorise-team/ui`) mają w pięciu aplikacjach ten sam układ i kolejność: najpierw „Wygląd” (`AppearanceView.tsx`), na końcu sekcje całej firmy, tu „Stanowiska” (`PositionsView.tsx`) z `settings.manage`. Nowe ustawienie dostaje sekcję tutaj, a nie osobną pozycję w menu.
+- `HiraHRApp.tsx`: zarządza stanem sesji (`LoadingView`, `SignedOutView` z bezpiecznym powrotem `sanitizeReturnTo`, `LoadErrorView`, `NoAccessView`) i wyborem widoku z fragmentu URL (`app-views.ts`: `#moj-profil`, `#ludzie`, `#urlopy`, `#czas-pracy/<miesiąc>`, `#koszty-pracy/<miesiąc>`, `#ustawienia/…`; stare `#wyglad` i `#stanowiska` działają dalej). Do aplikacji wystarcza dostęp do produktu (samoobsługa).
+- `HiraHRShell.tsx`: `AppShell`, zwijany `SidebarShell` z przełącznikiem aplikacji (`AppSwitcher` z `@monorise-team/ui`, adresy z `app-links.ts` przez `@monorise-team/config/apps`, ukryty w podglądzie — ADR-0097 i ADR-0118), paleta poleceń `⌘K` (`CommandPalette`), pomoc skrótów (`ShortcutsHelp` pod `?`) i skróty `g p` (Mój profil), `g l` (Ludzie), `g u` (Urlopy), `g c` (Czas pracy), `g k` (Koszty pracy), `g o` (Ustawienia), `g w` (Wygląd).
+- „Ludzie” widać z `employees.read`, „Czas pracy” z `timesheets.export`, „Koszty pracy” z `labor_costs.manage`, a „Urlopy” i „Ustawienia” widzi każda osoba z dostępem do produktu.
+- „Ustawienia” (`components/SettingsView.tsx`, `SettingsLayout` z `@monorise-team/ui`) mają w pięciu aplikacjach ten sam układ i kolejność: najpierw „Wygląd” (`AppearanceView.tsx`), na końcu sekcje całej firmy, tu „Stanowiska” (`PositionsView.tsx`) z `settings.manage` i „Koszty pracy” (`LaborCostSettingsSection.tsx`) z `labor_costs.manage`. Nowe ustawienie dostaje sekcję tutaj, a nie osobną pozycję w menu.
 
 ## Polecenia robocze
 

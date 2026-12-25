@@ -116,6 +116,8 @@ export const Capabilities = z.object({
   manageSettings: z.boolean(),
   /** Zestawienie czasu pracy firmy dla płac (K-11): `timesheets.export` w zakresie całej firmy. */
   exportTimesheets: z.boolean(),
+  /** Koszty pracy i przekazywanie sum do FynraFinance (K-19): `labor_costs.manage` w zakresie całej firmy. */
+  manageLaborCosts: z.boolean(),
 });
 export type Capabilities = z.infer<typeof Capabilities>;
 
@@ -148,6 +150,7 @@ export const Me = z.object({
 export type Me = z.infer<typeof Me>;
 
 export * from "./documents.js";
+export * from "./labor-costs.js";
 export * from "./leave.js";
 export * from "./people.js";
 export * from "./permissions.js";

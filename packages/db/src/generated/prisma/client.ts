@@ -120,6 +120,33 @@ export type EmploymentAnnouncement = Prisma.EmploymentAnnouncementModel
  */
 export type EmployeeTimesheet = Prisma.EmployeeTimesheetModel
 /**
+ * Model LaborCostSettings
+ * Narzuty pracodawcy wpisane przez firmę, w setnych częściach procentu (`2048` to 20,48%). `null`: firma nie wpisała
+ * procentu, więc koszt jest „bez narzutów pracodawcy”.
+ */
+export type LaborCostSettings = Prisma.LaborCostSettingsModel
+/**
+ * Model EmployeeCostUnit
+ * Jednostka kosztów osoby, która w Core należy do kilku jednostek. Wybór obowiązuje, dopóki osoba do niej należy.
+ */
+export type EmployeeCostUnit = Prisma.EmployeeCostUnitModel
+/**
+ * Model KivotasksProject
+ * Nazwa projektu z KivoTasks (`kivotasks.project.changed`), potrzebna do pokazania kosztu projektu.
+ */
+export type KivotasksProject = Prisma.KivotasksProjectModel
+/**
+ * Model EmployeeProjectMonth
+ * Minuty osoby na projektach KivoTasks w jednym miesiącu (`kivotasks.time_log.project_month_changed`).
+ * Znikają od razu przy usunięciu danych osoby.
+ */
+export type EmployeeProjectMonth = Prisma.EmployeeProjectMonthModel
+/**
+ * Model LaborCostPublication
+ * Miesiąc kosztów pracy przekazany do FynraFinance: kto, kiedy, która wersja i skrót przekazanych sum. Bez kwot i osób.
+ */
+export type LaborCostPublication = Prisma.LaborCostPublicationModel
+/**
  * Model DocumentOrganization
  * Firmy, które mają dokumenty (K-22, ADR-0121): tylko identyfikatory, bez danych firmowych i bez RLS.
  * Przeliczenie zużycia miejsca raz na dobę bierze z niej firmy, a sumę plików liczy pod RLS każdej z nich.
