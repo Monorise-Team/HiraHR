@@ -56,7 +56,7 @@ export function TimesheetsView({
           <h1 className="text-xl font-semibold text-text-primary">Czas pracy</h1>
           <p className="text-sm text-text-secondary">Miesiące zatwierdzone w TimoTime, gotowe dla płac.</p>
         </div>
-        <MonthSwitcher month={month} />
+        <MonthSwitcher month={month} hashFor={timesheetsHash} />
       </div>
 
       {error ? <Banner tone="danger" message={error} /> : null}
@@ -78,9 +78,10 @@ export function TimesheetsView({
   );
 }
 
-function MonthSwitcher({ month }: { month: string }) {
+/** Przejście między zakończonymi miesiącami; miesiąc jest w adresie ekranu. */
+export function MonthSwitcher({ month, hashFor }: { month: string; hashFor: (month: string) => string }) {
   const open = (target: string) => {
-    window.location.hash = timesheetsHash(target);
+    window.location.hash = hashFor(target);
   };
   return (
     <div className="flex items-center gap-1">
@@ -109,7 +110,7 @@ function MonthSwitcher({ month }: { month: string }) {
   );
 }
 
-function PersonName({ person, linked }: { person: TimesheetPerson; linked: boolean }) {
+export function PersonName({ person, linked }: { person: TimesheetPerson; linked: boolean }) {
   const name = `${person.lastName} ${person.firstName}`.trim();
   return linked ? (
     <a href={personHash(person.employeeId)} className="hover:underline">
