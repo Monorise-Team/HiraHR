@@ -26,6 +26,7 @@ Przykład: w październiku nad projektem „Nowy magazyn” pracowała Anna (8 0
 | `OVERLAPPING_CONTRACTS` | umowa godzinowa nakłada się z inną, więc nie wiadomo, której dotyczą godziny          |
 | `NO_APPROVED_MONTH`     | stawka godzinowa bez miesiąca zatwierdzonego w TimoTime                               |
 
+- Umowy osoby, której dane usunięto (`person_removals`), kończą się dla kosztów najpóźniej w dniu usunięcia. Zostają w aktach bez zmian i nikt nie dopisze im daty końca, więc umowa na czas nieokreślony liczyłaby się bez końca.
 - Osoba z samym B2B, z umową dopiero w przyszłości albo z zerowym kosztem nie jest liczona ani wymieniana w brakach.
 
 ## Najmniejsza grupa to trzy osoby

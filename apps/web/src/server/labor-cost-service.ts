@@ -74,15 +74,30 @@ function assertSensitiveRead(snapshot: PermissionSnapshot, message: string): voi
 
 // ── Dane miesiąca ───────────────────────────────────────────────────────────
 
-/** Umowy wszystkich osób. Wynagrodzenie odszyfrowujemy tylko w umowach, które wchodzą do kosztów tego miesiąca. */
+/**
+ * Umowy wszystkich osób. Wynagrodzenie odszyfrowujemy tylko w umowach, które wchodzą do kosztów tego miesiąca.
+ *
+ * Umowy osoby, której dane usunięto (ADR-0120), zostają bez zmian do końca terminu przechowywania i nikt nie dopisze im
+ * daty końca. Dlatego dla kosztów kończą się najpóźniej w dniu usunięcia.
+ */
 async function loadContracts(tx: Tx, organizationId: string, month: string): Promise<Map<string, CostContract[]>> {
-  const { start, end } = monthBounds(month);
+  const start = toIsoDate(monthBounds(month).start)!;
+  const end = toIsoDate(monthBounds(month).end)!;
+  const removals = await tx.personRemoval.findMany({
+    where: { organizationId },
+    select: { employeeId: true, createdAt: true },
+  });
+  const removedOn = new Map(removals.map((row) => [row.employeeId, todayInPoland(row.createdAt)]));
   const rows = await tx.employmentContract.findMany({
     select: { id: true, employeeId: true, type: true, startDate: true, endDate: true, salaryEncrypted: true },
   });
   const contracts = new Map<string, CostContract[]>();
   for (const row of rows) {
-    const inMonth = row.startDate <= end && (row.endDate === null || row.endDate >= start);
+    const startDate = toIsoDate(row.startDate)!;
+    const removed = removedOn.get(row.employeeId);
+    const signedEnd = toIsoDate(row.endDate);
+    const endDate = removed && (signedEnd === null || removed < signedEnd) ? removed : signedEnd;
+    const inMonth = startDate <= end && (endDate === null || endDate >= start);
     const salary =
       inMonth && surchargeGroup(row.type) !== null && row.salaryEncrypted !== null
         ? Salary.parse(
@@ -90,7 +105,7 @@ async function loadContracts(tx: Tx, organizationId: string, month: string): Pro
           )
         : null;
     const list = contracts.get(row.employeeId) ?? [];
-    list.push({ type: row.type, startDate: toIsoDate(row.startDate)!, endDate: toIsoDate(row.endDate), salary });
+    list.push({ type: row.type, startDate, endDate, salary });
     contracts.set(row.employeeId, list);
   }
   return contracts;
