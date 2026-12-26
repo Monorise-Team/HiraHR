@@ -48,6 +48,7 @@ import {
   type UpdatePositionInput,
   type UpdateProfileInput,
   type UpdateSensitiveInput,
+  type WorkforceReport,
   type WorkingDays,
 } from "@hirahr/contracts";
 
@@ -208,6 +209,11 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
       /** Jednostka, do której trafia koszt osoby z kilku jednostek; `null` wycofuje wybór. */
       setCostUnit: (employeeId: string, unitId: string | null) =>
         request<EmployeeCostUnit>("PUT", `/labor-costs/cost-units/${segment(employeeId)}`, { unitId }),
+    },
+    reports: {
+      /** Raport kadrowy za rok (`hirahr.employees.read`). */
+      workforce: (query: { year: number; unitId?: string }) =>
+        request<WorkforceReport>("GET", `/reports/workforce${queryString(query)}`),
     },
     contracts: {
       update: (contractId: string, input: UpdateContractInput) =>
