@@ -172,7 +172,7 @@ function ReportContent({ report, unitNames }: { report: WorkforceReport; unitNam
             <StatTile
               label="Rotacja"
               value={formatTurnoverPercent(report.totals.turnoverPercent)}
-              hint="Odejścia w tym roku w stosunku do średniego stanu zatrudnienia."
+              hint="Odejścia do średniego stanu"
             />
           </div>
 
