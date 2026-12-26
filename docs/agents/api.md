@@ -75,6 +75,10 @@ Miesiące osoby, zestawienie firmy i CSV opisuje [timesheets.md](timesheets.md).
 
 Sumy miesiąca, koszt pojedynczych osób, przekazanie do FynraFinance, narzuty i jednostkę kosztów opisuje [labor-costs.md](labor-costs.md).
 
+## Trasy raportów kadrowych
+
+Roczny raport zatrudnienia, rotacji i nieobecności (`GET /api/v1/reports/workforce`) opisuje [reports.md](reports.md).
+
 ## Katalog tras i OpenAPI 3.1
 
 - Jednym źródłem prawdy dla OpenAPI jest `apps/web/src/server/routes.ts` połączony ze schematami Zod z `packages/contracts/src/index.ts`.

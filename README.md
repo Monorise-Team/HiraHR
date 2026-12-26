@@ -32,7 +32,7 @@ Kadry Monorise w przeglądarce: kartoteka pracowników, umowy i stanowiska, urlo
 | `packages/db`        | Prisma 7 z RLS, lokalnie PostgreSQL w Dockerze na porcie 5437                                     |
 | `packages/client`    | typowany klient API dla przeglądarki                                                              |
 
-Szczegóły dla agentów: [architektura](docs/agents/architecture.md), [API](docs/agents/api.md), [baza](docs/agents/database.md), [ewidencja czasu pracy](docs/agents/timesheets.md), [koszty pracy](docs/agents/labor-costs.md), [usuwanie danych osoby](docs/agents/person-removals.md), [eksport danych firmy](docs/agents/data-exports.md), [usuwanie danych firmy](docs/agents/data-deletions.md).
+Szczegóły dla agentów: [architektura](docs/agents/architecture.md), [API](docs/agents/api.md), [baza](docs/agents/database.md), [ewidencja czasu pracy](docs/agents/timesheets.md), [koszty pracy](docs/agents/labor-costs.md), [raporty kadrowe](docs/agents/reports.md), [usuwanie danych osoby](docs/agents/person-removals.md), [eksport danych firmy](docs/agents/data-exports.md), [usuwanie danych firmy](docs/agents/data-deletions.md).
 
 ## Uruchomienie lokalnie
 
