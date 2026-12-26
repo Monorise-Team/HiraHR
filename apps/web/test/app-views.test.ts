@@ -8,6 +8,7 @@ import {
   parseRouteFromHash,
   parseSettingsSection,
   parseViewFromHash,
+  reportsHash,
   resolveAccessDenialMessage,
   sanitizeReturnTo,
   supportView,
@@ -54,29 +55,56 @@ describe("rozpoznawanie widoku z fragmentu adresu (hash)", () => {
 
 describe("widoki w trybie wsparcia (ADR-0119)", () => {
   it("prowadzi widoki osobiste i zestawienie do Ludzi, a kartę osoby i Ustawienia zostawia", () => {
-    const personal = ["profile", "leave", "timesheets", "labor-costs", "people"] as const;
+    const personal = ["profile", "leave", "reports", "timesheets", "labor-costs", "people"] as const;
     expect(personal.map(supportView)).toEqual(personal.map(() => "people"));
     expect(supportView("person")).toBe("person");
     expect(supportView("settings")).toBe("settings");
   });
 });
 
-describe("zestawienie czasu pracy", () => {
-  it("adres niesie miesiąc, a błędny miesiąc otwiera domyślny", () => {
+describe("zestawienie czasu pracy i raporty", () => {
+  it("adres niesie miesiąc albo rok, a błędny parametr otwiera wartość domyślną", () => {
     expect(parseRouteFromHash(timesheetsHash("2026-10"))).toEqual({
       view: "timesheets",
       employeeId: null,
       month: "2026-10",
+      year: null,
     });
-    expect(parseRouteFromHash("#czas-pracy")).toEqual({ view: "timesheets", employeeId: null, month: null });
-    expect(parseRouteFromHash("#czas-pracy/2026-13")).toEqual({ view: "timesheets", employeeId: null, month: null });
+    expect(parseRouteFromHash("#czas-pracy")).toEqual({
+      view: "timesheets",
+      employeeId: null,
+      month: null,
+      year: null,
+    });
+    expect(parseRouteFromHash("#czas-pracy/2026-13")).toEqual({
+      view: "timesheets",
+      employeeId: null,
+      month: null,
+      year: null,
+    });
     expect(parseRouteFromHash("#czas-pracyx").view).toBe("profile");
     expect(parseRouteFromHash(laborCostsHash("2026-10"))).toEqual({
       view: "labor-costs",
       employeeId: null,
       month: "2026-10",
+      year: null,
     });
     expect(parseRouteFromHash("#koszty-pracy/2026-13").month).toBeNull();
+    expect(parseRouteFromHash(reportsHash(2026))).toEqual({
+      view: "reports",
+      employeeId: null,
+      month: null,
+      year: 2026,
+    });
+    expect(parseRouteFromHash("#raporty")).toEqual({
+      view: "reports",
+      employeeId: null,
+      month: null,
+      year: null,
+    });
+    expect(parseRouteFromHash("#raporty/1999").year).toBeNull();
+    expect(parseRouteFromHash("#raporty/abc").year).toBeNull();
+    expect(parseRouteFromHash("#raportyx").view).toBe("profile");
   });
 });
 
@@ -180,10 +208,20 @@ describe("trasy kartoteki", () => {
     const { parseRouteFromHash, personHash } = await import("@/app/app/app-views");
     const id = "01a20ff0-0000-7000-8000-00000000e001";
     expect(personHash(id)).toBe(`#osoba/${id}`);
-    expect(parseRouteFromHash(`#osoba/${id}`)).toEqual({ view: "person", employeeId: id, month: null });
-    expect(parseRouteFromHash("#osoba/nie-uuid")).toEqual({ view: "people", employeeId: null, month: null });
-    expect(parseRouteFromHash("#ustawienia/stanowiska")).toEqual({ view: "settings", employeeId: null, month: null });
-    expect(parseRouteFromHash("")).toEqual({ view: "profile", employeeId: null, month: null });
+    expect(parseRouteFromHash(`#osoba/${id}`)).toEqual({ view: "person", employeeId: id, month: null, year: null });
+    expect(parseRouteFromHash("#osoba/nie-uuid")).toEqual({
+      view: "people",
+      employeeId: null,
+      month: null,
+      year: null,
+    });
+    expect(parseRouteFromHash("#ustawienia/stanowiska")).toEqual({
+      view: "settings",
+      employeeId: null,
+      month: null,
+      year: null,
+    });
+    expect(parseRouteFromHash("")).toEqual({ view: "profile", employeeId: null, month: null, year: null });
   });
 
   it("formatuje umowy, wynagrodzenia, adresy i rachunki po polsku", async () => {

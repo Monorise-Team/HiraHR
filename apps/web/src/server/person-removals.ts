@@ -105,6 +105,15 @@ export async function isPersonRemoved(tx: RawQueryLike, organizationId: string, 
   return (await getPersonRemovalStatus(tx, organizationId, employeeId)) !== "ACTIVE";
 }
 
+/** Mapa `employeeId -> YYYY-MM-DD` (dzień usunięcia danych osoby w Polsce, ADR-0120). */
+export async function loadPersonRemovalDates(tx: Tx, organizationId: string): Promise<Map<string, string>> {
+  const rows = await tx.personRemoval.findMany({
+    where: { organizationId },
+    select: { employeeId: true, createdAt: true },
+  });
+  return new Map(rows.map((row) => [row.employeeId, eventDayInPoland(row.createdAt)]));
+}
+
 function toRemovalInfo(row: { createdAt: Date; retainedUntil: Date }): PersonRemovalInfo {
   return { removedAt: row.createdAt.toISOString(), retainedUntil: row.retainedUntil.toISOString().slice(0, 10) };
 }

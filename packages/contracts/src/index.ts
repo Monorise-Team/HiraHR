@@ -154,4 +154,5 @@ export * from "./labor-costs.js";
 export * from "./leave.js";
 export * from "./people.js";
 export * from "./permissions.js";
+export * from "./reports.js";
 export * from "./timesheets.js";

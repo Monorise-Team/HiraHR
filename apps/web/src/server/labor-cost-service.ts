@@ -31,6 +31,7 @@ import type { Caller } from "./auth";
 import { requireCompanyDaysOff } from "./company-calendar";
 import { getOrganizationDirectory, listOrganizationUnits, type OrganizationDirectory } from "./core-directory";
 import { getDb } from "./db";
+import { effectiveContractEndDate } from "./employment-events-helpers";
 import { decryptField } from "./field-encryption";
 import {
   laborCostTotals,
@@ -45,7 +46,7 @@ import { StoredProjectMinutes } from "./labor-cost-events";
 import { requireVisiblePerson } from "./people-access";
 import { toIsoDate, todayInPoland } from "./people-service";
 import { assertOrganizationWidePermission, canOrganizationWide } from "./permissions";
-import { assertPersonWritable } from "./person-removals";
+import { assertPersonWritable, loadPersonRemovalDates } from "./person-removals";
 import { assertMonthEnded, comparePersons, monthBounds, shiftMonth, StoredDays, toPerson } from "./timesheet-service";
 
 /**
@@ -83,20 +84,14 @@ function assertSensitiveRead(snapshot: PermissionSnapshot, message: string): voi
 async function loadContracts(tx: Tx, organizationId: string, month: string): Promise<Map<string, CostContract[]>> {
   const start = toIsoDate(monthBounds(month).start)!;
   const end = toIsoDate(monthBounds(month).end)!;
-  const removals = await tx.personRemoval.findMany({
-    where: { organizationId },
-    select: { employeeId: true, createdAt: true },
-  });
-  const removedOn = new Map(removals.map((row) => [row.employeeId, todayInPoland(row.createdAt)]));
+  const removedOn = await loadPersonRemovalDates(tx, organizationId);
   const rows = await tx.employmentContract.findMany({
     select: { id: true, employeeId: true, type: true, startDate: true, endDate: true, salaryEncrypted: true },
   });
   const contracts = new Map<string, CostContract[]>();
   for (const row of rows) {
     const startDate = toIsoDate(row.startDate)!;
-    const removed = removedOn.get(row.employeeId);
-    const signedEnd = toIsoDate(row.endDate);
-    const endDate = removed && (signedEnd === null || removed < signedEnd) ? removed : signedEnd;
+    const endDate = effectiveContractEndDate(toIsoDate(row.endDate), removedOn.get(row.employeeId));
     const inMonth = startDate <= end && (endDate === null || endDate >= start);
     const salary =
       inMonth && surchargeGroup(row.type) !== null && row.salaryEncrypted !== null
