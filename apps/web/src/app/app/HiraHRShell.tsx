@@ -26,6 +26,7 @@ import {
 import type { Capabilities, Me } from "@hirahr/client";
 import {
   ArrowLeftRight,
+  BarChart3,
   Briefcase,
   CalendarDays,
   Clock,
@@ -89,6 +90,7 @@ export function HiraHRShell({
   const palette = useCommandPalette();
   const [helpOpen, setHelpOpen] = useState(false);
   const isSupport = support !== null;
+  const canViewReports = capabilities.readEmployees && !isSupport;
 
   const handleSwitchAccount = useCallback(() => {
     window.location.assign(switchAccountHref(window.location.pathname, window.location.search, window.location.hash));
@@ -99,12 +101,20 @@ export function HiraHRShell({
       { shortcut: "g p", handler: () => onNavigate("profile"), enabled: !isSupport },
       { shortcut: "g l", handler: () => onNavigate("people") },
       { shortcut: "g u", handler: () => onNavigate("leave"), enabled: !isSupport },
+      ...(canViewReports ? [{ shortcut: "g r", handler: () => onNavigate("reports") }] : []),
       ...(capabilities.exportTimesheets ? [{ shortcut: "g c", handler: () => onNavigate("timesheets") }] : []),
       ...(capabilities.manageLaborCosts ? [{ shortcut: "g k", handler: () => onNavigate("labor-costs") }] : []),
       { shortcut: "g o", handler: () => onNavigate("settings") },
       { shortcut: "g w", handler: () => onOpenSettings("appearance") },
     ],
-    [capabilities.exportTimesheets, capabilities.manageLaborCosts, isSupport, onNavigate, onOpenSettings],
+    [
+      canViewReports,
+      capabilities.exportTimesheets,
+      capabilities.manageLaborCosts,
+      isSupport,
+      onNavigate,
+      onOpenSettings,
+    ],
   );
 
   useHotkeys(hotkeys, { ignoreWhenModalOpen: true });
@@ -135,6 +145,27 @@ export function HiraHRShell({
         keywords: ["urlopy", "nieobecnosci", "wnioski", "kalendarz", "leave"],
         onSelect: () => onNavigate("leave"),
       },
+      ...(canViewReports
+        ? [
+            {
+              id: "go-reports",
+              label: "Raporty",
+              icon: <BarChart3 size={16} aria-hidden />,
+              shortcut: "g r",
+              keywords: [
+                "raporty",
+                "zatrudnienie",
+                "rotacja",
+                "przyjecia",
+                "odejscia",
+                "nieobecnosci",
+                "statystyki",
+                "reports",
+              ],
+              onSelect: () => onNavigate("reports"),
+            },
+          ]
+        : []),
       ...(capabilities.exportTimesheets
         ? [
             {
@@ -230,6 +261,7 @@ export function HiraHRShell({
     ];
   }, [
     busy,
+    canViewReports,
     capabilities.exportTimesheets,
     capabilities.manageLaborCosts,
     capabilities.manageSettings,
@@ -256,6 +288,7 @@ export function HiraHRShell({
           ...(isSupport ? [] : [{ label: "Mój profil", shortcut: "g p" }]),
           { label: "Ludzie", shortcut: "g l" },
           ...(isSupport ? [] : [{ label: "Urlopy", shortcut: "g u" }]),
+          ...(canViewReports ? [{ label: "Raporty", shortcut: "g r" }] : []),
           ...(capabilities.exportTimesheets ? [{ label: "Czas pracy", shortcut: "g c" }] : []),
           ...(capabilities.manageLaborCosts ? [{ label: "Koszty pracy", shortcut: "g k" }] : []),
           { label: "Ustawienia", shortcut: "g o" },
@@ -263,7 +296,7 @@ export function HiraHRShell({
         ],
       },
     ],
-    [capabilities.exportTimesheets, capabilities.manageLaborCosts, isSupport],
+    [canViewReports, capabilities.exportTimesheets, capabilities.manageLaborCosts, isSupport],
   );
 
   return (
@@ -305,6 +338,14 @@ export function HiraHRShell({
               active={view === "leave"}
             />
           )}
+          {canViewReports ? (
+            <SidebarLink
+              href={VIEW_HASHES.reports}
+              icon={<BarChart3 aria-hidden />}
+              label="Raporty"
+              active={view === "reports"}
+            />
+          ) : null}
           {capabilities.exportTimesheets ? (
             <SidebarLink
               href={VIEW_HASHES.timesheets}

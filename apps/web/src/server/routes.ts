@@ -50,6 +50,7 @@ import {
   UpdatePositionInput,
   UpdateProfileInput,
   UpdateSensitiveInput,
+  WorkforceReport,
   WorkingDays,
   type ErrorCode,
 } from "@hirahr/contracts";
@@ -67,7 +68,8 @@ export type RouteTag =
   | "Leave"
   | "Documents"
   | "Timesheets"
-  | "LaborCosts";
+  | "LaborCosts"
+  | "Reports";
 
 /**
  * Wymagane uwierzytelnienie trasy:
@@ -116,6 +118,12 @@ export const TAGS: readonly TagDefinition[] = [
     description:
       "Koszty pracy (K-19, ADR-0128): szacunkowy koszt miesiąca w sumach od trzech osób na jednostki i projekty, " +
       "przekazywany do FynraFinance. Wszystkie trasy wymagają `hirahr.labor_costs.manage` w zakresie całej firmy.",
+  },
+  {
+    name: "Reports",
+    description:
+      "Raporty kadrowe: stan zatrudnienia, przyjęcia, odejścia, rotacja i nieobecności w skali roku. " +
+      "Wyłącznie liczby zbiorcze, bez imion i identyfikatorów pracowników.",
   },
 ];
 
@@ -1304,6 +1312,45 @@ export const ROUTES = {
     parameters: [DOCUMENT_ID],
     responseDescription: "Dokument usunięty.",
     errors: { 401: AUTH_401, 403: ACCESS_403, 404: NOT_FOUND, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
+  },
+
+  // ── Raporty kadrowe ───────────────────────────────────────────────────────
+
+  getWorkforceReport: {
+    method: "GET",
+    path: `${API_PREFIX}/reports/workforce`,
+    operationId: "getWorkforceReport",
+    tag: "Reports",
+    summary: "Roczny raport kadrowy",
+    description:
+      "Stan zatrudnienia, przyjęcia, odejścia, rotacja, rodzaje umów, jednostki oraz nieobecności za wybrany rok " +
+      "(do końca roku albo dzisiejszego dnia w Polsce dla roku bieżącego). Wymaga `hirahr.employees.read`. " +
+      "Liczby nieobecności zwraca tylko przy `hirahr.leave.approve` albo `hirahr.leave.manage`, a rozbicie według " +
+      "rodzaju wyłącznie przy `hirahr.leave.manage` w zakresie całej firmy. Bez imion i identyfikatorów pracowników.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [
+      {
+        name: "year",
+        in: "query",
+        required: true,
+        description: "Rok raportu (od 2000 do bieżącego roku w Polsce).",
+        schema: z.number().int().min(2000),
+      },
+      {
+        name: "unitId",
+        in: "query",
+        required: false,
+        description: "Opcjonalny filtr jednostki z katalogu Core.",
+        schema: UUID,
+      },
+    ],
+    dataSchemaName: "WorkforceReport",
+    dataSchema: WorkforceReport,
+    responseSchemaName: "WorkforceReportResponse",
+    responseDescription: "Roczny raport kadrowy.",
+    errors: { 401: AUTH_401, 403: ACCESS_403, 422: VALIDATION, 500: INTERNAL, 503: INTERNAL },
   },
 } as const satisfies Record<string, RouteDefinition>;
 

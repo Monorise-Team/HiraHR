@@ -322,6 +322,7 @@ describe("tryb wsparcia w HiraHR", () => {
         ROUTES.listLeaveRequests,
         ROUTES.getDocumentContent,
         ROUTES.exportCompanyTimesheets,
+        ROUTES.getWorkforceReport,
       ]),
     );
     for (const { path } of CLOSED_ROUTES) {

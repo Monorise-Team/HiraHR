@@ -8,6 +8,7 @@ import { LaborCostsView } from "./components/LaborCostsView";
 import { LeaveView } from "./components/LeaveView";
 import { PeopleView } from "./components/PeopleView";
 import { PersonView } from "./components/PersonView";
+import { ReportsView } from "./components/ReportsView";
 import { SettingsView } from "./components/SettingsView";
 import { TimesheetsView } from "./components/TimesheetsView";
 import { LoadErrorView, LoadingView, NoAccessView, SignedOutView, SupportEndedView } from "./SignedOutView";
@@ -268,6 +269,8 @@ function HiraHRContent() {
         units={units}
       />
     );
+  } else if (activeView === "reports" && capabilities.readEmployees && !me.support) {
+    content = <ReportsView key={refreshKey} client={client} year={route.year} units={units} />;
   } else if (activeView === "timesheets" && capabilities.exportTimesheets) {
     content = (
       <TimesheetsView key={refreshKey} client={client} month={route.month} canOpenPeople={capabilities.readEmployees} />

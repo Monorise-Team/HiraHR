@@ -89,6 +89,16 @@ export function addCalendarDays(date: string, days: number): string {
 }
 
 /**
+ * Efektywna data końca umowy po uwzględnieniu usunięcia danych osoby (ADR-0120). Umowy osoby
+ * z usuniętymi danymi zostają w bazie bez zmian do końca terminu przechowywania, więc w wyliczeniach
+ * kończą się najpóźniej w dniu usunięcia.
+ */
+export function effectiveContractEndDate(signedEnd: string | null, removedOn: string | undefined): string | null {
+  if (!removedOn) return signedEnd;
+  return signedEnd === null || removedOn < signedEnd ? removedOn : signedEnd;
+}
+
+/**
  * Grupuje umowy jednej osoby w ciągłe okresy zatrudnienia. Umowa dołącza do bieżącego okresu,
  * gdy zaczyna się najwyżej `EMPLOYMENT_MAX_GAP_DAYS` dni po jego ostatnim dniu (albo się na niego
  * nakłada, albo okres nie ma daty końca).

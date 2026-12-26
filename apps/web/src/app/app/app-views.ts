@@ -1,7 +1,7 @@
 import type { Capabilities } from "@hirahr/client";
 import { TimesheetMonthKey } from "@hirahr/contracts";
 
-export type AppView = "profile" | "people" | "person" | "leave" | "timesheets" | "labor-costs" | "settings";
+export type AppView = "profile" | "people" | "person" | "leave" | "reports" | "timesheets" | "labor-costs" | "settings";
 
 /** Sekcje „Ustawień”: „Wygląd” ma każda osoba, a sekcje firmy tylko osoba z uprawnieniem. */
 export type SettingsSection = "appearance" | "positions" | "labor-costs";
@@ -13,6 +13,7 @@ export const VIEW_HASHES: Record<AppView, string> = {
   people: "#ludzie",
   person: "#osoba",
   leave: "#urlopy",
+  reports: "#raporty",
   timesheets: "#czas-pracy",
   "labor-costs": "#koszty-pracy",
   settings: "#ustawienia",
@@ -36,6 +37,8 @@ export interface AppRoute {
   readonly employeeId: string | null;
   /** Miesiąc czasu albo kosztów pracy (`#czas-pracy/2026-10`); `null` to ostatni zakończony miesiąc. */
   readonly month: string | null;
+  /** Rok raportów kadrowych (`#raporty/2026`); `null` oznacza bieżący rok w Polsce. */
+  readonly year: number | null;
 }
 
 /** Sekcje „Ustawień”, które widzi osoba z tymi uprawnieniami, w kolejności na ekranie. */
@@ -73,9 +76,15 @@ export function laborCostsHash(month: string): string {
   return `${VIEW_HASHES["labor-costs"]}/${month}`;
 }
 
+/** Adres raportów kadrowych za wybrany rok. */
+export function reportsHash(year: number): string {
+  return `${VIEW_HASHES.reports}/${year}`;
+}
+
 /**
- * Rozpoznaje widok i parametr z fragmentu adresu: `#osoba/<uuid>` to karta osoby, `#czas-pracy/<miesiąc>`
- * i `#koszty-pracy/<miesiąc>` zestawienia miesiąca, a nieznany albo pusty fragment wraca do „Mój profil”.
+ * Rozpoznaje widok i parametr z fragmentu adresu: `#osoba/<uuid>` to karta osoby, `#raporty/<rok>` raporty kadrowe,
+ * `#czas-pracy/<miesiąc>` i `#koszty-pracy/<miesiąc>` zestawienia miesiąca, a nieznany albo pusty fragment wraca
+ * do „Mój profil”.
  */
 export function parseRouteFromHash(hash: string): AppRoute {
   const normalized = hash.trim().toLowerCase();
@@ -83,12 +92,18 @@ export function parseRouteFromHash(hash: string): AppRoute {
   if (normalized.startsWith(personPrefix)) {
     const employeeId = normalized.slice(personPrefix.length);
     return UUID_PATTERN.test(employeeId)
-      ? { view: "person", employeeId, month: null }
-      : { view: "people", employeeId: null, month: null };
+      ? { view: "person", employeeId, month: null, year: null }
+      : { view: "people", employeeId: null, month: null, year: null };
   }
   const view = parseViewFromHash(hash);
+  if (view === "reports") {
+    const prefix = `${VIEW_HASHES.reports}/`;
+    const rawYear = normalized.startsWith(prefix) ? normalized.slice(prefix.length) : "";
+    const year = /^\d{4}$/.test(rawYear) && Number(rawYear) >= 2000 ? Number(rawYear) : null;
+    return { view, employeeId: null, month: null, year };
+  }
   const month = view === "timesheets" || view === "labor-costs" ? normalized.slice(`${VIEW_HASHES[view]}/`.length) : "";
-  return { view, employeeId: null, month: TimesheetMonthKey.safeParse(month).success ? month : null };
+  return { view, employeeId: null, month: TimesheetMonthKey.safeParse(month).success ? month : null, year: null };
 }
 
 /** Widok w trybie wsparcia (ADR-0119): operator nie ma profilu, urlopów ani zestawień, więc zaczyna od „Ludzi”. */
@@ -127,7 +142,7 @@ export function parseViewFromHash(hash: string): AppView {
   if (normalized in LEGACY_SETTINGS_HASHES) return "settings";
   if (normalized === VIEW_HASHES.people) return "people";
   if (normalized === VIEW_HASHES.leave) return "leave";
-  for (const view of ["timesheets", "labor-costs"] as const) {
+  for (const view of ["reports", "timesheets", "labor-costs"] as const) {
     if (normalized === VIEW_HASHES[view] || normalized.startsWith(`${VIEW_HASHES[view]}/`)) return view;
   }
   return "profile";

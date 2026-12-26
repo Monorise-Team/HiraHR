@@ -36,6 +36,7 @@ import * as personSensitive from "@/app/api/v1/people/[employeeId]/sensitive/rou
 import * as people from "@/app/api/v1/people/route";
 import * as positionById from "@/app/api/v1/positions/[positionId]/route";
 import * as positions from "@/app/api/v1/positions/route";
+import * as workforceReport from "@/app/api/v1/reports/workforce/route";
 import * as units from "@/app/api/v1/units/route";
 
 export type NextRouteHandler = (
@@ -90,6 +91,7 @@ export const ROUTE_HANDLERS: Readonly<Record<string, NextRouteHandler>> = {
   "GET /api/v1/documents/{documentId}/content": adapt(documentContent.GET),
   "PATCH /api/v1/documents/{documentId}": adapt(documentById.PATCH),
   "DELETE /api/v1/documents/{documentId}": adapt(documentById.DELETE),
+  "GET /api/v1/reports/workforce": adapt(workforceReport.GET),
 };
 
 function matchTemplate(template: string, pathname: string): Record<string, string> | null {
@@ -153,4 +155,5 @@ export const CONTRACT_ROUTES: ProductContractBaseConfig["routes"] = [
   { method: "GET", path: "/api/v1/labor-costs/2026-10" },
   { method: "GET", path: "/api/v1/labor-costs/2026-10/people" },
   { method: "GET", path: "/api/v1/labor-costs/settings" },
+  { method: "GET", path: "/api/v1/reports/workforce?year=2026" },
 ];
